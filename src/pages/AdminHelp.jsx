@@ -1,0 +1,127 @@
+import { EDITOR_SHORTCUTS } from '../lib/editorShortcuts';
+
+/* A plain guide for a new admin. Button names here must match the real UI. */
+const SECTIONS = [
+  {
+    id: 'sign-in',
+    title: 'Signing in',
+    steps: [
+      'Go to /admin/login and sign in with your admin email and password.',
+      'Only admin accounts listed in the security rules can make changes. Anyone else can view, not edit.',
+      'Sign Out is in Settings, under Account.',
+    ],
+  },
+  {
+    id: 'add',
+    title: 'Adding candidates',
+    steps: [
+      'Open Records and click Add Candidate.',
+      'For each person, fill in the name, course, interview date and photo. You can drop a photo onto the photo box. Click Add another candidate for more.',
+      'A photo named like "JUAN DELA CRUZ - BS NURSING.png" fills the Name and Course boxes for you.',
+      'Click Edit photos. Each photo gets its background removed; check it, fix it with Clean edges, Remove specks or the Brush, or tick Keep original. Click Done.',
+      'Click Add Candidate (or Add N Candidates) to save. It stays greyed out until every photo has been edited.',
+    ],
+  },
+  {
+    id: 'uploads',
+    title: 'Photos from the upload link',
+    steps: [
+      'In Settings > Upload link, click Create upload link, then Copy the link or Download QR and send it out.',
+      'People open it on their phone and send their photo, name and course.',
+      'Their photos wait in Records > New uploads. Tick the ones you want and click Add to form, then finish as in "Adding candidates".',
+      'Switch off "Accept photos through this link" to stop uploads. Make a new link stops the old link and QR for good.',
+    ],
+  },
+  {
+    id: 'records',
+    title: 'Editing records',
+    steps: [
+      'Records lists candidates by interview date.',
+      'Edit (on a date) changes that group: names, courses, photos. Click Save Changes.',
+      'Drag a row by its grip to change the order on the board.',
+      'The Shown/Hidden switch on a date hides that whole group from the board.',
+      'The bin icon deletes one candidate.',
+    ],
+  },
+  {
+    id: 'announcements',
+    title: 'Announcements',
+    steps: [
+      'Open Announcements and type the message. To post it later, tick Schedule for later and pick a time.',
+      'Click Post Announcement (or Schedule Announcement). It shows in the board\'s announcement strip, taking turns with the others.',
+      'Use the pencil to edit one, or the bin to remove it.',
+    ],
+  },
+  {
+    id: 'board',
+    title: 'Visual Board',
+    steps: [
+      'Open Visual Board. Click to select, drag to move, drag a handle to resize or rotate, double-click text to edit it.',
+      'The left tabs add things: Elements, Text, Uploads (photos and videos), Icons. Layers lists everything on the board.',
+      'Changes save to your draft as you go. Nothing reaches the TV until you click Publish (a gold dot means unpublished changes).',
+      'Preview shows the draft as the TV will. History restores an earlier published version into the draft.',
+      'Export PNG saves the board as a picture for sharing.',
+    ],
+  },
+  {
+    id: 'settings',
+    title: 'Settings',
+    steps: [
+      'Live Board switches apply to every screen straight away; there is no Save.',
+      '"Hide the candidate box when nobody is listed" hides the empty box.',
+      '"Hide candidates after their interview date" hides them at the end of their interview day (Philippine time), or at the time you set.',
+      'The sun/moon switch in the sidebar changes this admin panel\'s theme only. The TV board is always dark.',
+    ],
+  },
+];
+
+const QUESTIONS = [
+  ['A candidate isn\'t on the TV.', 'Check their date group is Shown in Records, and that "Hide candidates after their interview date" (Settings) hasn\'t hidden them.'],
+  ['My board changes aren\'t on the TV.', 'Click Publish in the Visual Board editor. Edits only change the draft until then.'],
+  ['Add Candidate is greyed out.', 'Click Edit photos and finish every photo (press Done).'],
+  ['The upload page says "This link is closed".', 'Turn on "Accept photos through this link" in Settings > Upload link. If you made a new link, send the new one.'],
+  ['I get "check that you are signed in as an admin".', 'Your account isn\'t an admin in the security rules. Ask whoever manages the Firebase project to add your account.'],
+  ['I broke the board layout.', 'Ctrl+Z undoes. To go back further, use History to restore a published version, or ⋯ > Reset board to default.'],
+  ['The TV shows an old board.', 'Refresh the TV page (/visual). It follows changes live, but a refresh fixes a dropped connection.'],
+];
+
+export default function AdminHelp() {
+  return (
+    <div className="help-page">
+      <header className="dashboard-header">
+        <div>
+          <p className="greeting-subtitle">How to run the interview board, step by step.</p>
+        </div>
+      </header>
+
+      <nav className="panel help-contents" aria-label="Help contents">
+        {SECTIONS.map(({ id, title }) => <a key={id} href={`#${id}`}>{title}</a>)}
+        <a href="#shortcuts">Editor shortcuts</a>
+        <a href="#questions">Common questions</a>
+      </nav>
+
+      {SECTIONS.map(({ id, title, steps }) => (
+        <section key={id} id={id} className="panel help-section">
+          <h2 className="panel-title">{title}</h2>
+          <ol>{steps.map((step) => <li key={step}>{step}</li>)}</ol>
+        </section>
+      ))}
+
+      <section id="shortcuts" className="panel help-section">
+        <h2 className="panel-title">Editor shortcuts</h2>
+        <dl className="help-shortcuts">
+          {EDITOR_SHORTCUTS.map(({ keys, action }) => (
+            <div key={keys}><dt>{keys}</dt><dd>{action}</dd></div>
+          ))}
+        </dl>
+      </section>
+
+      <section id="questions" className="panel help-section">
+        <h2 className="panel-title">Common questions</h2>
+        {QUESTIONS.map(([q, a]) => (
+          <div key={q} className="help-question"><strong>{q}</strong><p>{a}</p></div>
+        ))}
+      </section>
+    </div>
+  );
+}

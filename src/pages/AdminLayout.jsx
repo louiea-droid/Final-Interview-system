@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
+  CircleHelp,
   ClipboardList,
   LayoutDashboard,
   LayoutTemplate,
@@ -25,6 +26,7 @@ const COLLAPSE_KEY = 'interview-sidebar-collapsed';
  */
 function pageTitle(pathname) {
   if (pathname.startsWith('/admin/settings')) return 'Settings';
+  if (pathname.startsWith('/admin/help')) return 'Help';
   if (pathname.startsWith('/admin/announcements')) return 'Announcements';
   if (pathname.startsWith('/admin/visual-board')) return 'Visual Board';
   if (pathname.startsWith('/admin/records')) return 'Records';
@@ -193,6 +195,16 @@ export default function AdminProtectedLayout() {
           >
             <Settings size={19} strokeWidth={2.1} />
             <span>Settings</span>
+          </NavLink>
+
+          <NavLink
+            className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+            to="/admin/help"
+            onClick={() => setSidebarOpen(false)}
+            title={collapsed ? 'Help' : undefined}
+          >
+            <CircleHelp size={19} strokeWidth={2.1} />
+            <span>Help</span>
           </NavLink>
         </div>
 

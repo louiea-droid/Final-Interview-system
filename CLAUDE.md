@@ -523,3 +523,9 @@ Original design notes:
   limit, WASM out of memory). img.ly/ISNet stays. It is **AGPL-3.0**.
 - **Better accuracy** would need a paid API (Photoroom, remove.bg) through a
   Cloud Function. Idea: auto-tick Keep original for already-transparent PNGs.
+
+## Session of 2026-12-01: Help page (built, uncommitted)
+- `/admin/help` (`src/pages/AdminHelp.jsx`), sidebar link under Settings. Text only, for a new admin.
+  Spec `docs/superpowers/specs/2026-12-01-help-page-design.md`, plan `docs/superpowers/plans/2026-12-01-help-page.md`.
+- Every label in it was checked against the code by a reviewer. **When a button is renamed, update the Help text too.**
+  The shortcuts table reads `editorShortcuts.js`, so it stays in sync by itself.

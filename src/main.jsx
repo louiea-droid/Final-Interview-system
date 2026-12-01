@@ -20,6 +20,7 @@ import AdminRecords from './pages/AdminRecords';
 import AdminAnnouncements from './pages/AdminAnnouncements';
 import AdminVisualBoard from './pages/AdminVisualBoard';
 import AdminSettings from './pages/AdminSettings';
+import AdminHelp from './pages/AdminHelp';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -63,6 +64,7 @@ createRoot(document.getElementById('root')).render(
             <Route path="announcements" element={<AdminAnnouncements />} />
             <Route path="visual-board" element={<AdminVisualBoard />} />
             <Route path="settings" element={<AdminSettings />} />
+            <Route path="help" element={<AdminHelp />} />
           </Route>
 
           <Route path="*" element={<Navigate to="/visual" replace />} />
