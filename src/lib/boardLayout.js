@@ -42,6 +42,7 @@ import { normalizeOpacity } from './opacity';
 import { CARD_DEFAULTS, normalizeCardSettings } from './candidateCard';
 import { DEFAULT_ANIMATION, normalizeAnimation } from './animationStyle';
 import { cleanLayerName } from './layerNames';
+import { normalizeClock } from './clockTokens';
 
 /*
  * Bumped when stored geometry stops meaning what it used to. Positions were
@@ -186,6 +187,7 @@ function normalizeText(text, base = DEFAULT_EXTRA_TEXT_STYLE, baseSize = DEFAULT
     style: normalizeTextStyle(text.style, base),
     animation: normalizeAnimation(text.animation),
     ...(text.groupId ? { groupId: text.groupId } : {}),
+    ...(text.clock ? { clock: normalizeClock(text.clock) } : {}),
     ...(cleanLayerName(text.name) ? { name: cleanLayerName(text.name) } : {}),
   };
 }

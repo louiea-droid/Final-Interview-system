@@ -25,6 +25,7 @@ import {
   Layers,
   LayoutTemplate,
   List,
+  Clock,
   Megaphone,
   SeparatorHorizontal,
   SeparatorVertical,
@@ -125,7 +126,8 @@ import PropertySection from '../components/PropertySection';
 import { isSectionOpen } from '../lib/propertySections';
 import { EDITOR_SHORTCUTS } from '../lib/editorShortcuts';
 import { clickTab, loadFolded, saveFolded } from '../lib/panelFold';
-import { TEXT_PRESETS } from '../lib/textPresets';
+import { CLOCK_PRESETS, TEXT_PRESETS } from '../lib/textPresets';
+import { hasClockTokens, normalizeClock, zoneOptions } from '../lib/clockTokens';
 import { fillTextCss } from '../lib/fill';
 import SmartGuides from '../components/SmartGuides';
 import CanvasTextEditor from '../components/CanvasTextEditor';
@@ -2097,6 +2099,37 @@ export default function AdminVisualBoard() {
                     </button>
                   ))}
                   <p className="vb-panel-hint">Click a style to add it to the board.</p>
+
+                  <p className="vb-panel-label">Clocks</p>
+                  {CLOCK_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      className="vb-text-preset is-clock"
+                      onClick={() => addTextAndSelect(preset)}
+                      aria-label={`Add ${preset.label.toLowerCase()} clock`}
+                      title={preset.label}
+                    >
+                      {/* the board's own text style, sized for the button; it ticks live */}
+                      <span
+                        style={{
+                          ...resolveTextStyle({ style: preset.style, fontSize: 0 }),
+                          fontSize: 'inherit',
+                          width: 'auto',
+                          maxWidth: 'none',
+                          textAlign: 'left',
+                          ...(preset.style.outline?.width > 0
+                            ? { WebkitTextStroke: `1px ${preset.style.outline.color}` }
+                            : {}),
+                        }}
+                      >
+                        <TextContent text={preset} />
+                      </span>
+                    </button>
+                  ))}
+                  <p className="vb-panel-hint">
+                    Each clock is a text: restyle it, or pick its time zone and seconds on the right.
+                  </p>
                 </>
               )}
 
@@ -2878,7 +2911,8 @@ export default function AdminVisualBoard() {
                       onChange={(event) => editor.setTextContent(selected.id, event.target.value)}
                     />
                     <p className="vb-properties-hint">
-                      Press Enter to start a new line on the board.
+                      Press Enter to start a new line on the board. Type {'{time}'} or {'{date}'} to show
+                      a live clock.
                     </p>
 
                     <label className="settings-option">
@@ -2901,6 +2935,46 @@ export default function AdminVisualBoard() {
                       <p className="vb-properties-hint">
                         Each line on its own becomes a bullet - put one item per line above.
                       </p>
+                    )}
+
+                    {hasClockTokens(selectedText.text) && (
+                      <>
+                        <label className="form-label" htmlFor="vb-clock-zone">
+                          Time zone
+                        </label>
+                        <select
+                          id="vb-clock-zone"
+                          className="form-select"
+                          value={normalizeClock(selectedText.clock).timeZone}
+                          onChange={(event) =>
+                            editor.updateElement('text', selected.id, {
+                              clock: { ...normalizeClock(selectedText.clock), timeZone: event.target.value },
+                            })
+                          }
+                        >
+                          {zoneOptions(normalizeClock(selectedText.clock).timeZone).map((zone) => (
+                            <option key={zone} value={zone}>
+                              {zone.replaceAll('_', ' ')}
+                            </option>
+                          ))}
+                        </select>
+
+                        <label className="settings-option">
+                          <span className="settings-option-label">
+                            <Clock size={13} />
+                            Show seconds
+                          </span>
+                          <input
+                            type="checkbox"
+                            checked={normalizeClock(selectedText.clock).seconds}
+                            onChange={(event) =>
+                              editor.updateElement('text', selected.id, {
+                                clock: { ...normalizeClock(selectedText.clock), seconds: event.target.checked },
+                              })
+                            }
+                          />
+                        </label>
+                      </>
                     )}
                   </div>
                 )}

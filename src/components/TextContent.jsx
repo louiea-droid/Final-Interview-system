@@ -1,10 +1,25 @@
+import { useEffect, useState } from "react";
+
+import { fillClockTokens, hasClockTokens, subscribeSecond } from "../lib/clockTokens";
 import { resolveTextStyle } from "../lib/textStyle";
+
+/* The current time, on the shared once-a-second tick - only while `enabled`, so plain texts never tick. */
+function useNow(enabled) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!enabled) return undefined;
+    setNow(new Date());
+    return subscribeSecond(setNow);
+  }, [enabled]);
+  return now;
+}
 
 /*
  * A text element's content - shared between the live board and the admin
  * editor's canvas. Ordinary text just renders as-is; when `bulletList` is
  * set, each non-empty line becomes its own bulleted item instead of one
- * wrapped block of running text.
+ * wrapped block of running text. {time} and {date} become a live clock in
+ * the text's `clock` zone (clockTokens.js); the stored words keep the tokens.
  *
  * Bullet rows are always left-aligned regardless of the text's own
  * `align` setting - a centered or right-aligned list of bullets reads as
@@ -18,9 +33,13 @@ import { resolveTextStyle } from "../lib/textStyle";
  * of inheriting the gradient.
  */
 export default function TextContent({ text }) {
-  if (!text.bulletList) return text.text;
+  const live = hasClockTokens(text.text);
+  const now = useNow(live);
+  const shown = live ? fillClockTokens(text.text, now, text.clock) : text.text;
 
-  const lines = text.text
+  if (!text.bulletList) return shown;
+
+  const lines = shown
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);

@@ -1073,8 +1073,10 @@ export function useBoardLayoutEditor(
               // scale rather than reading undefined.
               visible: true,
               bulletList: preset?.bulletList ?? false,
-              style: { ...(preset?.style ?? DEFAULT_EXTRA_TEXT_STYLE) },
+              // deep copy: a preset's fill/outline objects must never be shared with the board
+              style: structuredClone(preset?.style ?? DEFAULT_EXTRA_TEXT_STYLE),
               animation: { ...DEFAULT_ANIMATION },
+              ...(preset?.clock ? { clock: { ...preset.clock } } : {}),
             },
           ],
         },

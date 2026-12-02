@@ -57,7 +57,7 @@ const SECTIONS = [
     title: 'Visual Board',
     steps: [
       'Open Visual Board. Click to select, drag to move, drag a handle to resize or rotate, double-click text to edit it.',
-      'The left tabs add things: Elements, Text, Uploads (photos and videos), Icons. Layers lists everything on the board.',
+      'The left tabs add things: Elements, Text (including live clocks under Clocks), Uploads (photos and videos), Icons. Layers lists everything on the board.',
       'Changes save to your draft as you go. Nothing reaches the TV until you click Publish (a gold dot means unpublished changes).',
       'Preview shows the draft as the TV will. History restores an earlier published version into the draft.',
       'Export PNG saves the board as a picture for sharing.',
