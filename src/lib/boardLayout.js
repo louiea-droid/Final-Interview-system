@@ -26,7 +26,15 @@ import {
   onSnapshot,
   setDoc,
 } from 'firebase/firestore';
-import { boardHistoryCollection, boardTemplatesCollection, boardLayoutDoc, boardLayoutDraftDoc } from './firebase/collections';
+import {
+  boardHistoryCollection,
+  boardTemplatesCollection,
+  boardLayoutDoc,
+  boardLayoutDraftDoc,
+  welcomeLayoutDoc,
+  welcomeLayoutDraftDoc,
+} from './firebase/collections';
+import { normalizeBoard, welcomeSeed } from './boards';
 import { idsToPrune, newestFirst } from './boardHistoryPrune';
 
 import {
@@ -389,10 +397,46 @@ export function isVisible(element) {
   return element.visible !== false;
 }
 
+/* The published and draft documents of one board. */
+function docsFor(board) {
+  return normalizeBoard(board) === 'welcome'
+    ? { published: welcomeLayoutDoc, draft: welcomeLayoutDraftDoc }
+    : { published: boardLayoutDoc, draft: boardLayoutDraftDoc };
+}
+
+/* Subscribes to `ref`; when it holds no stored layout, `fallback()` supplies one
+   asynchronously. Unsubscribing also drops a fallback still in flight, so a late
+   result can't reach a listener that has moved on. */
+function withFallback(ref, listener, pick, fallback) {
+  let cancelled = false;
+  const unsubscribe = onSnapshot(ref, (snapshot) => {
+    const stored = pick(normalizeStoredLayout(snapshot.data()));
+    if (stored) {
+      listener(stored);
+      return;
+    }
+    fallback()
+      .then((layout) => {
+        if (!cancelled) listener(layout);
+      })
+      .catch((error) => console.warn('Could not load the board layout:', error));
+  });
+  return () => {
+    cancelled = true;
+    unsubscribe();
+  };
+}
+
 /** The published layout - what /visual actually shows, as of right now. */
-export async function loadBoardLayout() {
-  const snapshot = await getDoc(boardLayoutDoc);
-  return normalizeStoredLayout(snapshot.data()) ?? DEFAULT_LAYOUT;
+export async function loadBoardLayout(board = 'candidates') {
+  const snapshot = await getDoc(docsFor(board).published);
+  return normalizeStoredLayout(snapshot.data()) ?? (await unpublishedFallback(board));
+}
+
+/* A Welcome board never published starts as the candidate board's look with
+   the welcome heading; the candidate board falls back to the defaults. */
+async function unpublishedFallback(board) {
+  return normalizeBoard(board) === 'welcome' ? welcomeSeed(await loadBoardLayout('candidates')) : DEFAULT_LAYOUT;
 }
 
 /**
@@ -400,10 +444,8 @@ export async function loadBoardLayout() {
  * from any admin, tab, or device, since this rides Firestore's own realtime
  * updates. Returns an unsubscribe function.
  */
-export function subscribeBoardLayout(listener) {
-  return onSnapshot(boardLayoutDoc, (snapshot) => {
-    listener(normalizeStoredLayout(snapshot.data()) ?? DEFAULT_LAYOUT);
-  });
+export function subscribeBoardLayout(listener, board = 'candidates') {
+  return withFallback(docsFor(board).published, listener, (stored) => stored, () => unpublishedFallback(board));
 }
 
 /**
@@ -411,9 +453,21 @@ export function subscribeBoardLayout(listener) {
  * to the published layout when there is no draft yet, so editing always
  * starts from what is currently live rather than the bare defaults.
  */
-export async function loadDraftLayout() {
-  const snapshot = await getDoc(boardLayoutDraftDoc);
-  return normalizeStoredLayout(snapshot.data()) ?? (await loadBoardLayout());
+export async function loadDraftLayout(board = 'candidates') {
+  return (await loadDraftLayoutState(board)).layout;
+}
+
+/** loadDraftLayout plus `stored`: whether a draft document actually existed. */
+export async function loadDraftLayoutState(board = 'candidates') {
+  const snapshot = await getDoc(docsFor(board).draft);
+  const stored = normalizeStoredLayout(snapshot.data());
+  return { layout: stored ?? (await loadBoardLayout(board)), stored: Boolean(stored) };
+}
+
+/** Whether `board` has ever been published (a stored layout, not a fallback). */
+export async function hasPublishedLayout(board = 'candidates') {
+  const snapshot = await getDoc(docsFor(board).published);
+  return Boolean(normalizeStoredLayout(snapshot.data()));
 }
 
 /**
@@ -423,15 +477,8 @@ export async function loadDraftLayout() {
  * VisualBoard's `usePublished` prop) so "what will this look like" never
  * has to mean "what did it look like as of the last Publish".
  */
-export function subscribeDraftLayout(listener) {
-  return onSnapshot(boardLayoutDraftDoc, (snapshot) => {
-    const draft = normalizeStoredLayout(snapshot.data());
-    if (draft) {
-      listener(draft);
-    } else {
-      loadBoardLayout().then(listener);
-    }
-  });
+export function subscribeDraftLayout(listener, board = 'candidates') {
+  return withFallback(docsFor(board).draft, listener, (draft) => draft, () => loadBoardLayout(board));
 }
 
 /*
@@ -457,9 +504,9 @@ function sanitizeForFirestore(value) {
  */
 
 /** Saves the draft only - /visual never sees this until it's published. */
-export function saveDraftLayout(layout) {
+export function saveDraftLayout(layout, board = 'candidates') {
   try {
-    setDoc(boardLayoutDraftDoc, sanitizeForFirestore(layout)).catch((error) => {
+    setDoc(docsFor(board).draft, sanitizeForFirestore(layout)).catch((error) => {
       console.warn('Could not save the draft board layout:', error);
     });
   } catch (error) {
@@ -468,10 +515,21 @@ export function saveDraftLayout(layout) {
   return true;
 }
 
+/*
+ * Settings > Backups: puts a layout from a downloaded file into the draft
+ * (never live). Checked like a History entry; throws if it can't be used or
+ * the write is refused.
+ */
+export async function restoreDraftLayout(layout, board = 'candidates') {
+  const checked = normalizeStoredLayout(layout);
+  if (!checked) throw new Error('That layout is from an older version of the editor and can’t be restored.');
+  await setDoc(docsFor(board).draft, sanitizeForFirestore(checked));
+}
+
 /** Makes `layout` the published layout /visual reads. */
-export function saveBoardLayout(layout) {
+export function saveBoardLayout(layout, board = 'candidates') {
   try {
-    setDoc(boardLayoutDoc, sanitizeForFirestore(layout)).catch((error) => {
+    setDoc(docsFor(board).published, sanitizeForFirestore(layout)).catch((error) => {
       console.warn('Could not save the board layout:', error);
     });
   } catch (error) {
@@ -488,9 +546,10 @@ export function saveBoardLayout(layout) {
  * Firestore's 1 MiB document limit), instead of failing silently while the
  * editor still reports success.
  */
-export async function publishBoardLayout(layout) {
+export async function publishBoardLayout(layout, board = 'candidates') {
   const data = sanitizeForFirestore(layout);
-  await Promise.all([setDoc(boardLayoutDraftDoc, data), setDoc(boardLayoutDoc, data)]);
+  const { published, draft } = docsFor(board);
+  await Promise.all([setDoc(draft, data), setDoc(published, data)]);
 }
 
 /*
@@ -554,8 +613,12 @@ export function deleteTemplate(id) {
  */
 
 /** Records a publish. Throws if the record can't be written. */
-export async function recordPublish(layout) {
-  await addDoc(boardHistoryCollection, { publishedAt: new Date().toISOString(), layout: sanitizeForFirestore(layout) });
+export async function recordPublish(layout, board = 'candidates') {
+  await addDoc(boardHistoryCollection, {
+    publishedAt: new Date().toISOString(),
+    board: normalizeBoard(board),
+    layout: sanitizeForFirestore(layout),
+  });
 }
 
 /*

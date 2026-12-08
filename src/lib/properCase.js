@@ -12,7 +12,7 @@
 const ROMAN = new Set(['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']);
 
 /* Degree prefixes that stay in capitals. */
-const DEGREES = new Set([
+export const DEGREES = new Set([
   'AB', 'BA', 'BS', 'BSA', 'BSBA', 'BSC', 'BSCS', 'BSCE', 'BSEE', 'BSME', 'BSED', 'BEED',
   'BSE', 'BSIT', 'BSIS', 'BSN', 'BSHM', 'BSTM', 'BSHRM', 'BSCRIM', 'BSPSYCH',
   'MA', 'MS', 'MBA', 'MAED', 'PHD', 'EDD',

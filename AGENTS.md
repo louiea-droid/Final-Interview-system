@@ -40,5 +40,11 @@ public/visual/      board artwork (logo, petals, background video)
 - `/visual` is the public board; it reads candidates live through
   `subscribeCandidates`, which also fires on changes made in another tab.
 - `/admin/*` sits behind `src/components/RequireAuth.jsx`.
+- `/upload/:code` is the public photo upload page (`UploadPhotos.jsx`).
+  Photos go to Storage `submissions/{code}/` plus a Firestore `submissions`
+  doc, accepted only while `uploadLinks/{code}` has `active: true`. Both
+  collections (and `submissions/` in Storage) are excluded from the public
+  read in the rules. The link is managed in Settings; uploads wait in the
+  Records "New uploads" inbox. Pure helpers: `src/lib/uploadSubmissions.js`.
 - `resetLocalData()` in `localBackend.js` clears stored data and restores the
   sample candidates.

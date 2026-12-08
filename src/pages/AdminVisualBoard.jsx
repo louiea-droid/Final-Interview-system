@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   AlignCenter,
   AlignLeft,
@@ -61,12 +62,14 @@ import {
   applyTemplate,
   deleteTemplate,
   isVisible,
+  hasPublishedLayout,
   loadBoardLayout,
-  loadDraftLayout,
+  loadDraftLayoutState,
   historyLayout,
   publishBoardLayout,
   pruneBoardHistory,
   recordPublish,
+  saveDraftLayout,
   saveTemplate,
   subscribeBoardHistory,
   subscribeTemplates,
@@ -94,6 +97,7 @@ import { LOGO_BASE_WIDTH, PHOTO_BASE_WIDTH, positionStyle, scaledPositionStyle }
 import { ANIMATION_DIRECTIONS, ANIMATION_TYPES, CAROUSEL_ANIMATION, resolveAnimationCss } from '../lib/animationStyle';
 import FillEditor from '../components/FillEditor';
 import PhotoCarousel from '../components/PhotoCarousel';
+import CarouselPhotoDialog from '../components/CarouselPhotoDialog';
 import PhotoAdjuster from '../components/PhotoAdjuster';
 import VideoAdjuster from '../components/VideoAdjuster';
 import TextContent from '../components/TextContent';
@@ -103,7 +107,8 @@ import CandidateBoard from '../components/CandidateBoard';
 import AnnouncementBanner from '../components/AnnouncementBanner';
 import ZigzagRule from '../components/ZigzagRule';
 import { subscribeAnnouncements, subscribeCandidates } from '../lib/firebaseBackend';
-import { boardCandidates, nowKey } from '../lib/candidateVisibility';
+import { boardCandidates, nowKey, welcomeInterns, welcomeSamples } from '../lib/candidateVisibility';
+import { BOARDS, BOARD_LABELS, BOX_LABELS, DETAIL_FIELD, EMPTY_TEXT, historyForBoard, layoutKey, normalizeBoard, welcomeSeed } from '../lib/boards';
 import { DEFAULT_BOARD_SETTINGS, subscribeBoardSettings } from '../lib/boardSettings';
 import { isShownOnBoard as isAnnouncementShownOnBoard } from '../lib/announcementVisibility';
 import {
@@ -157,14 +162,23 @@ const RAIL_TABS = [
 /* The elements that are positioned boxes rather than points. */
 const BOX_KINDS = {
   candidates: {
-    label: 'Candidate Board',
-    hint: 'Drag it anywhere, or drag its corner to resize. What it shows comes from Records.',
+    label: BOX_LABELS.candidates,
+    hint: 'Drag it anywhere, or drag its corner to resize. What it shows comes from Interviews.',
   },
   announcements: {
     label: 'Announcements',
     hint: 'Drag it anywhere, or drag its corner to resize. What it shows comes from Announcements.',
   },
 };
+
+/* The Welcome board's box shows hires instead of interviewees. */
+const WELCOME_BOX = {
+  label: BOX_LABELS.welcome,
+  hint: 'Drag it anywhere, or drag its corner to resize. It shows the hires starting today, from the Hired page.',
+};
+
+/* "Reset board to default" on the Welcome board keeps its own heading. */
+const WELCOME_DEFAULT_LAYOUT = welcomeSeed(DEFAULT_LAYOUT);
 
 /* The canvas zoom slider's range, as a percentage of "fit" - 100% already
    fills the stage exactly (see .vb-canvas in globals.css), so anything
@@ -284,7 +298,19 @@ function LayerThumb({ thumb, Icon }) {
   );
 }
 
+/* Each board has its own draft, published copy and History. Keying the
+   editor by board remounts it on a switch, so selection, undo and dialogs
+   start fresh; a save still pending goes to the old board (persist closes
+   over it). */
 export default function AdminVisualBoard() {
+  const [searchParams] = useSearchParams();
+  const board = normalizeBoard(searchParams.get('board'));
+  return <BoardEditor key={board} board={board} />;
+}
+
+function BoardEditor({ board }) {
+  const [, setSearchParams] = useSearchParams();
+  const boxKinds = board === 'welcome' ? { ...BOX_KINDS, candidates: WELCOME_BOX } : BOX_KINDS;
   const [layout, setLayout] = useState(DEFAULT_LAYOUT);
   const [selected, setSelected] = useState(null); // { kind, id? } | null
   const [multiSelected, setMultiSelected] = useState([]); // [{ kind, id }] - shift-click grouping
@@ -299,6 +325,8 @@ export default function AdminVisualBoard() {
      below the grid are currently editing - reset whenever the selection
      changes so a stale index from a different frame can't linger. */
   const [editingPhotoIndex, setEditingPhotoIndex] = useState(null);
+  /* the Edit photo popup's unsaved values, drawn on the canvas frame live */
+  const [photoDraft, setPhotoDraft] = useState(null);
   const [editingTextId, setEditingTextId] = useState(null);
   /* a file is being dragged over the canvas */
   const [canvasDropActive, setCanvasDropActive] = useState(false);
@@ -372,6 +400,8 @@ export default function AdminVisualBoard() {
    * centers it in that column, not the full three-column width.
    */
   const editor = useBoardLayoutEditor(layout, setLayout, middleColumnRef, {
+    persist: (next) => saveDraftLayout(next, board),
+    defaultLayout: board === 'welcome' ? WELCOME_DEFAULT_LAYOUT : DEFAULT_LAYOUT,
     onError: (error) => showToast.error(error.message),
     onSuccess: (message) => showToast.success(message),
     onProgress: (message) => {
@@ -391,8 +421,12 @@ export default function AdminVisualBoard() {
   // one admin editing at a time, so it doesn't need to be a live subscription.
   useEffect(() => {
     let cancelled = false;
-    loadDraftLayout().then((draft) => {
-      if (!cancelled) setLayout(draft);
+    loadDraftLayoutState(board).then(({ layout: draft, stored }) => {
+      if (cancelled) return;
+      // A Welcome board with no draft yet starts from a seed of the candidate
+      // board; storing it now keeps later candidate publishes from changing it.
+      if (!stored && board === 'welcome') saveDraftLayout(draft, board);
+      setLayout(draft);
     });
     return () => {
       cancelled = true;
@@ -424,8 +458,11 @@ export default function AdminVisualBoard() {
 
   useEffect(() => {
     let cancelled = false;
-    loadBoardLayout().then((published) => {
-      if (!cancelled) setPublishedSnapshot(JSON.stringify(published));
+    Promise.all([loadBoardLayout(board), hasPublishedLayout(board)]).then(([published, stored]) => {
+      if (cancelled) return;
+      // A never-published Welcome board only shows a fallback on the TV, so
+      // it counts as unpublished ('' never equals a layout's JSON).
+      setPublishedSnapshot(stored || board !== 'welcome' ? layoutKey(published) : '');
     });
     return () => {
       cancelled = true;
@@ -444,8 +481,16 @@ export default function AdminVisualBoard() {
   useEffect(() => subscribeCandidates(setRawCandidates), []);
   useEffect(() => subscribeBoardSettings(setBoardSettings), []);
   const candidates = useMemo(
-    () => boardCandidates(rawCandidates, boardSettings, nowKey()),
-    [rawCandidates, boardSettings]
+    () =>
+      board === 'welcome'
+        ? welcomeInterns(rawCandidates, nowKey())
+        : boardCandidates(rawCandidates, boardSettings, nowKey()),
+    [rawCandidates, boardSettings, board]
+  );
+  // nobody starts today: show stand-in cards on the canvas so the Interns box can still be designed
+  const sampleCards = useMemo(
+    () => (board === 'welcome' && candidates.length === 0 ? welcomeSamples(rawCandidates) : null),
+    [board, candidates, rawCandidates]
   );
 
   useEffect(() => {
@@ -462,7 +507,7 @@ export default function AdminVisualBoard() {
 
   useEffect(() => {
     if (publishedSnapshot === null) return;
-    setIsDirty(JSON.stringify(layout) !== publishedSnapshot);
+    setIsDirty(layoutKey(layout) !== publishedSnapshot);
   }, [layout, publishedSnapshot]);
 
   useEffect(() => {
@@ -992,7 +1037,8 @@ export default function AdminVisualBoard() {
     showToast.success('Template saved.');
   }
 
-  useEffect(() => subscribeBoardHistory(setHistory), []);
+  // only this board's entries, so each board keeps (and prunes to) its own 10
+  useEffect(() => subscribeBoardHistory((entries) => setHistory(historyForBoard(entries, board))), [board]);
   useEffect(() => {
     // a failed prune just leaves an extra version until the next publish tries again
     pruneBoardHistory(history).catch((error) => console.warn('Could not prune the board history:', error));
@@ -1038,10 +1084,10 @@ export default function AdminVisualBoard() {
     setExporting(true);
     try {
       const { exportBoardPng } = await import('../lib/exportBoard');
-      const { dataUrl, missing } = await exportBoardPng(layout);
+      const { dataUrl, missing } = await exportBoardPng(layout, board);
       const link = document.createElement('a');
       link.href = dataUrl;
-      link.download = exportFileName(new Date());
+      link.download = exportFileName(new Date(), board);
       link.click();
       if (missing > 0) {
         showToast.error("Some photos or videos couldn't be included - run the one-time storage setup (see cors.json).");
@@ -1092,11 +1138,11 @@ export default function AdminVisualBoard() {
     setPublishing(true);
 
     try {
-      await publishBoardLayout(layout);
-      setPublishedSnapshot(JSON.stringify(layout));
+      await publishBoardLayout(layout, board);
+      setPublishedSnapshot(layoutKey(layout));
       setIsDirty(false);
       showToast.success('Published to the live board.');
-      recordPublish(layout).catch((error) => {
+      recordPublish(layout, board).catch((error) => {
         console.warn('Could not keep this version in History:', error);
         showToast.error('Published, but this version could not be kept in History.');
       });
@@ -1350,7 +1396,7 @@ export default function AdminVisualBoard() {
     }
 
     if (entry.kind === 'candidates') {
-      return { label: 'Candidate Board', Icon: UsersRound, element: layout.candidates };
+      return { label: BOX_LABELS[board], Icon: UsersRound, element: layout.candidates };
     }
 
     if (entry.kind === 'announcements') {
@@ -1453,12 +1499,19 @@ export default function AdminVisualBoard() {
               faded on this inner wrapper so the resize handles stay solid */}
           <div className="vb-box-content" style={withOpacity({}, box)}>
             <CandidateBoard
-              candidates={candidates}
+              candidates={sampleCards ?? candidates}
+              detailField={DETAIL_FIELD[board]}
+              emptyText={EMPTY_TEXT[board]}
               perRow={box.perRow ?? 2}
               secondsPerCard={box.secondsPerCard ?? 4}
               look={normalizeCardSettings(box)}
             />
           </div>
+          {sampleCards && (
+            <span className="vb-sample-badge" title="Nobody starts today - the TV shows the empty message instead">
+              Sample cards
+            </span>
+          )}
 
           {selectedOnCanvas && !box.locked && (
             <SelectionHandles handles={ALL_HANDLES} onResize={(h) => editor.beginHandleResize('candidates', null, h)} />
@@ -1711,7 +1764,12 @@ export default function AdminVisualBoard() {
               />
             ) : isCarousel(shape) ? (
               <PhotoCarousel
-                photos={shape.photos}
+                photos={
+                  photoDraft && editingPhotoIndex !== null && selected?.kind === 'shape' && selected.id === shape.id
+                    ? shape.photos.map((photo, index) => (index === editingPhotoIndex ? { ...photo, ...photoDraft } : photo))
+                    : shape.photos
+                }
+                holdIndex={selected?.kind === 'shape' && selected.id === shape.id ? editingPhotoIndex : null}
                 direction={shape.animation.direction}
                 speed={shape.animation.speed}
                 fit={shape.fill.fit}
@@ -1809,6 +1867,27 @@ export default function AdminVisualBoard() {
         {/* ================= EDITOR BAR ================= */}
 
         <div className="vb-toolbar">
+          <div className="vb-board-switch" role="group" aria-label="Board to edit">
+            {BOARDS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className={`vb-board-switch-button ${id === board ? 'active' : ''}`}
+                aria-pressed={id === board}
+                onClick={() => setSearchParams({ board: id })}
+              >
+                <span>{BOARD_LABELS[id]}</span>
+                {boardSettings.liveBoard === id && (
+                  <span className="vb-board-live" title="Showing on the TV now">
+                    Live
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          <span className="vb-toolbar-divider" aria-hidden="true" />
+
           <div className="vb-toolbar-group">
             <button
               type="button"
@@ -1918,25 +1997,27 @@ export default function AdminVisualBoard() {
 
           <button
             type="button"
-            className="vb-toolbar-button"
+            className="vb-toolbar-button vb-toolbar-button-compact"
             onClick={exportPng}
             disabled={exporting}
             title="Save the draft as a 1920x1080 picture"
+            aria-label={exporting ? 'Exporting' : 'Export PNG'}
           >
             <ImageDown size={14} />
             <span>{exporting ? 'Exporting…' : 'Export PNG'}</span>
           </button>
           <button
             type="button"
-            className="vb-toolbar-button"
+            className="vb-toolbar-button vb-toolbar-button-compact"
             onClick={() => setHistoryOpen(true)}
             title="Earlier published versions of the board"
+            aria-label="History"
           >
             <History size={14} />
             <span>History</span>
           </button>
           <a
-            href="/admin/visual-board/preview"
+            href={`/admin/visual-board/preview?board=${board}`}
             target="_blank"
             rel="noopener noreferrer"
             className="vb-toolbar-button"
@@ -2606,7 +2687,7 @@ export default function AdminVisualBoard() {
                 <div className="vb-board-links">
                   <button type="button" className="secondary-button" onClick={() => select('candidates')}>
                     <UsersRound size={13} />
-                    Candidate Board settings
+                    {BOX_LABELS[board]} settings
                   </button>
                   <button type="button" className="secondary-button" onClick={() => select('announcements')}>
                     <Megaphone size={13} />
@@ -2625,17 +2706,17 @@ export default function AdminVisualBoard() {
                   </dl>
                 </PropertySection>
               </div>
-            ) : BOX_KINDS[selected.kind] ? (
+            ) : boxKinds[selected.kind] ? (
               (() => {
                 const box = layout[selected.kind];
 
                 return (
                   <>
                     <h3 className="vb-properties-title">
-                      {BOX_KINDS[selected.kind].label}
+                      {boxKinds[selected.kind].label}
                     </h3>
                     <p className="vb-properties-hint">
-                      {BOX_KINDS[selected.kind].hint}
+                      {boxKinds[selected.kind].hint}
                     </p>
 
                     <PropertySection {...sectionProps('Position & size')}>
@@ -3393,10 +3474,7 @@ export default function AdminVisualBoard() {
                                 type="button"
                                 className="vb-carousel-photo-select"
                                 aria-label={`Edit photo ${index + 1}`}
-                                aria-pressed={editingPhotoIndex === index}
-                                onClick={() =>
-                                  setEditingPhotoIndex((current) => (current === index ? null : index))
-                                }
+                                onClick={() => setEditingPhotoIndex(index)}
                               >
                                 <img src={photo.url} alt="" />
                               </button>
@@ -3436,66 +3514,18 @@ export default function AdminVisualBoard() {
                         </div>
 
                         {editingPhotoIndex !== null && selectedShape.photos[editingPhotoIndex] && (
-                          <div className="vb-carousel-photo-editor">
-                            <label className="form-label" htmlFor="vb-carousel-photo-zoom">
-                              Zoom
-                            </label>
-                            <div className="scale-field">
-                              <input
-                                id="vb-carousel-photo-zoom"
-                                type="range"
-                                min="1"
-                                max="4"
-                                step="0.05"
-                                value={selectedShape.photos[editingPhotoIndex].zoom}
-                                onChange={(event) =>
-                                  editor.adjustFramePhoto(selected.id, editingPhotoIndex, {
-                                    zoom: Number(event.target.value),
-                                  })
-                                }
-                              />
-                              <span className="scale-field-value">
-                                {selectedShape.photos[editingPhotoIndex].zoom.toFixed(2)}x
-                              </span>
-                            </div>
-
-                            <div className="vb-field-row">
-                              <label htmlFor="vb-carousel-photo-x">
-                                Move X
-                                <input
-                                  id="vb-carousel-photo-x"
-                                  className="form-input"
-                                  type="range"
-                                  min="-50"
-                                  max="50"
-                                  step="1"
-                                  value={selectedShape.photos[editingPhotoIndex].offsetX}
-                                  onChange={(event) =>
-                                    editor.adjustFramePhoto(selected.id, editingPhotoIndex, {
-                                      offsetX: Number(event.target.value),
-                                    })
-                                  }
-                                />
-                              </label>
-                              <label htmlFor="vb-carousel-photo-y">
-                                Move Y
-                                <input
-                                  id="vb-carousel-photo-y"
-                                  className="form-input"
-                                  type="range"
-                                  min="-50"
-                                  max="50"
-                                  step="1"
-                                  value={selectedShape.photos[editingPhotoIndex].offsetY}
-                                  onChange={(event) =>
-                                    editor.adjustFramePhoto(selected.id, editingPhotoIndex, {
-                                      offsetY: Number(event.target.value),
-                                    })
-                                  }
-                                />
-                              </label>
-                            </div>
-                          </div>
+                          <CarouselPhotoDialog
+                            key={`${selectedShape.id}-${editingPhotoIndex}`}
+                            photo={selectedShape.photos[editingPhotoIndex]}
+                            frameFit={selectedShape.fill.fit}
+                            aspect={(selectedShape.width * 16) / (selectedShape.height * 9)}
+                            onSave={(patch) => editor.adjustFramePhoto(selected.id, editingPhotoIndex, patch)}
+                            onDraftChange={setPhotoDraft}
+                            onClose={() => {
+                              setEditingPhotoIndex(null);
+                              setPhotoDraft(null);
+                            }}
+                          />
                         )}
                       </div>
                     )}

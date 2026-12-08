@@ -7,6 +7,7 @@
 import {
   getAuth,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
 } from 'firebase/auth';
@@ -46,4 +47,9 @@ export function signOut() {
 /** Calls `listener` with the admin (or null) now and on every change. */
 export function onAuthChange(listener) {
   return onAuthStateChanged(auth, (user) => listener(toAdmin(user)));
+}
+
+/** Emails the signed-in admin a link to choose a new password. */
+export function sendPasswordReset() {
+  return sendPasswordResetEmail(auth, auth.currentUser.email);
 }

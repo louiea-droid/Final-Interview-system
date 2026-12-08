@@ -3,7 +3,8 @@
     "origin": [
       "https://hyacinth-event-announcements.web.app",
       "https://hyacinth-event-announcements.firebaseapp.com",
-      "http://localhost:5173"
+      "http://localhost:5173",
+      "http://localhost:5174"
     ],
     "method": [
       "GET"

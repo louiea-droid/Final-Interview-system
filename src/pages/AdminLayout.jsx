@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { Fragment, Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
+  BadgeCheck,
   CircleHelp,
   ClipboardList,
   LayoutDashboard,
@@ -17,6 +18,7 @@ import {
 
 import AdminSignOutButton from '../components/AdminSignOutButton';
 import { formatCurrentTime } from '../lib/adminTime';
+import { useHeaderClocks } from '../lib/headerClocks';
 
 const COLLAPSE_KEY = 'interview-sidebar-collapsed';
 
@@ -29,8 +31,9 @@ function pageTitle(pathname) {
   if (pathname.startsWith('/admin/help')) return 'Help';
   if (pathname.startsWith('/admin/announcements')) return 'Announcements';
   if (pathname.startsWith('/admin/visual-board')) return 'Visual Board';
-  if (pathname.startsWith('/admin/records')) return 'Records';
-  if (pathname.startsWith('/admin/history')) return 'Records';
+  if (pathname.startsWith('/admin/hired')) return 'Hired';
+  if (pathname.startsWith('/admin/records')) return 'Interviews';
+  if (pathname.startsWith('/admin/history')) return 'Interviews';
   return 'Dashboard';
 }
 
@@ -39,6 +42,7 @@ export default function AdminProtectedLayout() {
   const { pathname } = useLocation();
   const [currentTime, setCurrentTime] = useState(null);
   const [lightMode, setLightMode] = useState(false);
+  const clocks = useHeaderClocks();
 
   // the mobile drawer; separate from the desktop collapse below
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -161,10 +165,20 @@ export default function AdminProtectedLayout() {
             className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
             to="/admin/records"
             onClick={() => setSidebarOpen(false)}
-            title={collapsed ? 'Records' : undefined}
+            title={collapsed ? 'Interviews' : undefined}
           >
             <ClipboardList size={19} strokeWidth={2.1} />
-            <span>Records</span>
+            <span>Interviews</span>
+          </NavLink>
+
+          <NavLink
+            className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+            to="/admin/hired"
+            onClick={() => setSidebarOpen(false)}
+            title={collapsed ? 'Hired' : undefined}
+          >
+            <BadgeCheck size={19} strokeWidth={2.1} />
+            <span>Hired</span>
           </NavLink>
 
           <NavLink
@@ -288,32 +302,24 @@ export default function AdminProtectedLayout() {
           <div className="admin-header-right">
 
             <div className="timezone-clocks" aria-label="Current time">
-              <div className="timezone-clock">
-                <span className="timezone-label">Philippine</span>
-                <span className="timezone-value">
-                  {currentTime
-                    ? formatCurrentTime(currentTime, 'Asia/Manila')
-                    : '--'}
-                </span>
-              </div>
-
-              <span className="timezone-divider" aria-hidden="true" />
-
-              <div className="timezone-clock">
-                <span className="timezone-label">Eastern</span>
-                <span className="timezone-value">
-                  {currentTime
-                    ? formatCurrentTime(currentTime, 'America/New_York')
-                    : '--'}
-                </span>
-              </div>
+              {clocks.map((clock, i) => (
+                <Fragment key={i}>
+                  {i > 0 && <span className="timezone-divider" aria-hidden="true" />}
+                  <div className="timezone-clock">
+                    <span className="timezone-label">{clock.label}</span>
+                    <span className="timezone-value">
+                      {currentTime ? formatCurrentTime(currentTime, clock.timeZone) : '--'}
+                    </span>
+                  </div>
+                </Fragment>
+              ))}
             </div>
 
           </div>
 
         </header>
 
-        <Outlet />
+        <Suspense fallback={null}><Outlet /></Suspense>
 
       </main>
     </div>

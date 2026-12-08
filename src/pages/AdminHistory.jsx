@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   CalendarDays,
   GripVertical,
+  Inbox,
   Pencil,
   Plus,
   Search,
   Trash2,
   UserRound,
+  WandSparkles,
 } from 'lucide-react';
 
 // local stand-in for the backend; same query API, no network
@@ -17,6 +19,15 @@ import { getStatusPillClass } from '../lib/candidateStatus';
 import CandidateDetailsModal from '../components/CandidateDetailsModal';
 import CandidatePhoto from '../components/CandidatePhoto';
 import { pickImageFile } from '../lib/imageFiles';
+import { infoFromFileName } from '../lib/photoFileName';
+import { pendingRows } from '../lib/uploadSubmissions';
+import {
+  downloadSubmissionFile,
+  markSubmissionAdded,
+  removeSubmission,
+  subscribeSubmissions,
+} from '../lib/firebase/uploads';
+import UploadsInbox from '../components/UploadsInbox';
 import { applyReviewResult, attachPhoto, canSave, changeCrop, changeEdits, needsReview, reviewCount } from '../lib/photoReview';
 import PhotoReviewDialog from '../components/PhotoReviewDialog';
 import { photoQueue } from '../lib/backgroundRemover';
@@ -25,6 +36,9 @@ import PhotoCropModal from '../components/PhotoCropModal';
 import DateField from '../components/DateField';
 import CapsFixInput from '../components/CapsFixInput';
 import { useToast } from '../components/ToastProvider';
+import HireDialog from '../components/HireDialog';
+import { useDepartments } from '../lib/departments';
+import { isHired, statusOnSave } from '../lib/hiring';
 
 function createEmptyAddForm() {
   return {
@@ -54,6 +68,8 @@ export default function CandidatesPage() {
   const [editForms, setEditForms] = useState([]);
   const [savingEdit, setSavingEdit] = useState(false);
   const [candidateToDelete, setCandidateToDelete] = useState(null);
+  const [hireTarget, setHireTarget] = useState(null);
+  const departments = useDepartments(candidates);
   const [viewingCandidate, setViewingCandidate] = useState(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [addForms, setAddForms] = useState([createEmptyAddForm()]);
@@ -84,6 +100,70 @@ export default function CandidatesPage() {
   useEffect(() => {
     loadCandidates();
   }, []);
+
+  /* photos sent through the public upload link, waiting in the inbox */
+  const [submissions, setSubmissions] = useState([]);
+  const [inboxOpen, setInboxOpen] = useState(false);
+  const [loadingUploads, setLoadingUploads] = useState(false);
+  useEffect(() => subscribeSubmissions(setSubmissions, () => setSubmissions([])), []);
+  const waitingUploads = submissions.filter((entry) => !entry.added).length;
+
+  /*
+   * Downloads the chosen uploads and opens them in the Add form, filled in
+   * as if their photos had been dropped there. Appends to an open form,
+   * skipping uploads it already holds and its untouched blank rows.
+   */
+  async function addUploadsToForm(chosen) {
+    const freshIds = new Set(pendingRows(addModalOpen ? addForms : [], chosen.map((entry) => entry.id)));
+    const fresh = chosen.filter((entry) => freshIds.has(entry.id));
+    setLoadingUploads(true);
+    let files;
+    try {
+      files = await Promise.all(fresh.map(downloadSubmissionFile));
+    } catch {
+      showToast.error(
+        "Can't load uploaded photos yet. Run the gsutil cors command from the setup notes once."
+      );
+      return;
+    } finally {
+      setLoadingUploads(false);
+    }
+    const rows = fresh.map((entry, index) => ({
+      ...attachPhoto(createEmptyAddForm(), files[index]),
+      name: entry.name,
+      course: entry.course ?? '',
+      interview_date: entry.interview_date ?? '',
+      submission_id: entry.id,
+      submission_path: entry.photo_path,
+    }));
+    const isBlank = (form) => !form.name.trim() && !form.course.trim() && !form.photo_file && !form.no_photo;
+    setAddForms((current) => {
+      const kept = addModalOpen ? current.filter((form) => !isBlank(form)) : [];
+      const next = [...kept, ...rows];
+      return next.length ? next : [createEmptyAddForm()];
+    });
+    setInboxOpen(false);
+    setAddModalOpen(true);
+  }
+
+  /* After a save: clear the added uploads from the inbox (one retry, then flag them). */
+  async function clearAddedUploads(forms) {
+    const added = forms.filter((form) => form.submission_id);
+    const results = await Promise.all(
+      added.map(async (form) => {
+        const entry = { id: form.submission_id, photo_path: form.submission_path };
+        try {
+          await removeSubmission(entry).catch(() => removeSubmission(entry));
+          return true;
+        } catch {
+          await markSubmissionAdded(entry.id).catch(() => {});
+          return false;
+        }
+      })
+    );
+    const stuck = results.filter((ok) => !ok).length;
+    if (stuck) showToast.error(`Added, but ${stuck} upload${stuck > 1 ? 's' : ''} couldn't be cleared from the inbox.`);
+  }
 
   const dates = useMemo(() => {
     return Array.from(
@@ -234,7 +314,7 @@ export default function CandidatesPage() {
             photo_crop: photoUrl ? candidate.photo_crop : null,
             course: candidate.course || null,
             interview_date: candidate.interview_date || null,
-            status: candidate.status,
+            status: statusOnSave(candidate.status, existingCandidate ?? {}),
           })
           .eq('id', candidate.id)
           .select('*')
@@ -403,7 +483,13 @@ export default function CandidatesPage() {
     value
   ) {
     setAddForms((current) =>
-      current.map((form) => (form.localId === localId ? { ...form, [field]: value } : form))
+      current.map((form) => {
+        if (form.localId !== localId) return form;
+        const next = { ...form, [field]: value };
+        // the admin has taken over the boxes, so the "filled from file" note goes
+        if (field === 'name' || field === 'course') next.filled_from_file = false;
+        return next;
+      })
     );
   }
 
@@ -425,11 +511,27 @@ export default function CandidatesPage() {
     );
   }
 
-  /* A chosen or dropped photo just attaches - its background is removed in the review. */
+  /*
+   * A chosen or dropped photo just attaches - its background is removed in the review.
+   * A file named "NAME  COURSE.png" also fills whichever of those boxes are still empty.
+   */
   function handleAddPhotoChange(localId, file) {
     if (!file) return;
     photoQueue.cancel(`add:${localId}`);
-    setAddForms((current) => current.map((form) => (form.localId === localId ? attachPhoto(form, file) : form)));
+    const info = infoFromFileName(file.name);
+    setAddForms((current) =>
+      current.map((form) => {
+        if (form.localId !== localId) return form;
+        const fillName = !form.name.trim() && Boolean(info?.name);
+        const fillCourse = !form.course.trim() && Boolean(info?.course);
+        return {
+          ...attachPhoto(form, file),
+          name: fillName ? info.name : form.name,
+          course: fillCourse ? info.course : form.course,
+          filled_from_file: fillName || fillCourse,
+        };
+      })
+    );
   }
 
   /*
@@ -578,7 +680,9 @@ export default function CandidatesPage() {
       // currently filtered, so switch back to "All dates" to make
       // sure they're actually visible once the modal closes.
       setSelectedDate('all');
+      const savedForms = addForms;
       closeAddModal();
+      clearAddedUploads(savedForms);
       await loadCandidates();
       showToast.success(
         addForms.length > 1 ? `${addForms.length} candidates added.` : 'Candidate added.'
@@ -599,15 +703,39 @@ export default function CandidatesPage() {
             </p>
           </div>
 
-          <button
-            type="button"
-            className="primary-button"
-            onClick={openAddModal}
-          >
-            <Plus size={12} />
-            Add Candidate
-          </button>
+          <div className="candidates-page-actions">
+            <button
+              type="button"
+              className="secondary-button uploads-inbox-button"
+              onClick={() => setInboxOpen(true)}
+            >
+              <Inbox size={13} aria-hidden="true" />
+              New uploads
+              {waitingUploads > 0 && (
+                <span className="uploads-inbox-count" aria-label={`${waitingUploads} waiting`}>
+                  {waitingUploads}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              className="primary-button"
+              onClick={openAddModal}
+            >
+              <Plus size={12} />
+              Add Candidate
+            </button>
+          </div>
         </header>
+
+        {inboxOpen && (
+          <UploadsInbox
+            submissions={submissions}
+            adding={loadingUploads}
+            onAddToForm={addUploadsToForm}
+            onClose={() => setInboxOpen(false)}
+          />
+        )}
 
         <section className="candidate-filter-bar">
           <div className="candidate-filter-title">
@@ -757,6 +885,14 @@ export default function CandidatesPage() {
                       </button>
 
                       <div className="candidate-directory-edit">
+                        {isHired(candidate) && <span className={getStatusPillClass('Hired')}>Hired</span>}
+                        <button
+                          type="button"
+                          className="secondary-button"
+                          onClick={() => setHireTarget(candidate)}
+                        >
+                          {isHired(candidate) ? 'Edit hire' : 'Mark as hired'}
+                        </button>
                         <button
                           type="button"
                           className="delete-button"
@@ -940,16 +1076,33 @@ export default function CandidatesPage() {
                       <label className="form-label" htmlFor={`record-status-${editForm.id}`}>
                         Status
                       </label>
-                      <select
-                        id={`record-status-${editForm.id}`}
-                        className="form-select"
-                        value={editForm.status}
-                        onChange={(event) => updateEditForm(editForm.id, 'status', event.target.value)}
-                      >
-                        {statuses.map((status) => (
-                          <option key={status}>{status}</option>
-                        ))}
-                      </select>
+                      {(() => {
+                        const live = candidates.find((candidate) => candidate.id === editForm.id);
+                        return (
+                          <div className="record-edit-status">
+                            {isHired(live) ? (
+                              <span className={getStatusPillClass('Hired')}>Hired</span>
+                            ) : (
+                              <select
+                                id={`record-status-${editForm.id}`}
+                                className="form-select"
+                                value={editForm.status}
+                                onChange={(event) => updateEditForm(editForm.id, 'status', event.target.value)}
+                              >
+                                {statuses.map((status) => (
+                                  <option key={status}>{status}</option>
+                                ))}
+                              </select>
+                            )}
+                            {/* a candidate added in this form has no saved row yet */}
+                            {live && (
+                              <button type="button" className="secondary-button" onClick={() => setHireTarget(live)}>
+                                {isHired(live) ? 'Edit hire' : 'Mark as hired'}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
 
@@ -990,6 +1143,19 @@ export default function CandidatesPage() {
             </div>
           </form>
         </div>
+      )}
+
+      {hireTarget && (
+        <HireDialog
+          candidate={hireTarget}
+          suggestions={departments.map((d) => d.name)}
+          onSaved={(patch) =>
+            setCandidates((current) =>
+              current.map((item) => (item.id === hireTarget.id ? { ...item, ...patch } : item))
+            )
+          }
+          onClose={() => setHireTarget(null)}
+        />
       )}
 
       {candidateToDelete && (
@@ -1327,6 +1493,14 @@ function AddCandidateCard({
         value={form.course}
         onValueChange={(value) => onChange(form.localId, 'course', value)}
       />
+      <p className="filled-from-file-hint" role="status">
+        {form.filled_from_file && (
+          <>
+            <WandSparkles size={13} aria-hidden="true" />
+            Filled from the photo's file name. Check the spelling.
+          </>
+        )}
+      </p>
 
       <label className="form-label" htmlFor={`add-date-${form.localId}`}>
         Interview date

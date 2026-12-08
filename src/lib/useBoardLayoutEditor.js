@@ -250,6 +250,8 @@ export function useBoardLayoutEditor(
     onSuccess,
     onProgress,
     persist = saveDraftLayout,
+    /* what "Reset board to default" goes back to (the Welcome board passes its seed) */
+    defaultLayout = DEFAULT_LAYOUT,
     snapEnabled = false,
     gridSnap = false,
     multiSelected = [],
@@ -1249,17 +1251,17 @@ export function useBoardLayoutEditor(
 
   function resetLayout() {
     commitFrom(() => ({
-      version: DEFAULT_LAYOUT.version,
-      revision: DEFAULT_LAYOUT.revision,
-      logo: { ...DEFAULT_LAYOUT.logo },
-      candidates: { ...DEFAULT_LAYOUT.candidates },
-      announcements: { ...DEFAULT_LAYOUT.announcements },
-      dividers: DEFAULT_LAYOUT.dividers.map((divider) => ({ ...divider })),
-      texts: DEFAULT_LAYOUT.texts.map((text) => ({ ...text, style: { ...text.style } })),
+      version: defaultLayout.version,
+      revision: defaultLayout.revision,
+      logo: { ...defaultLayout.logo },
+      candidates: { ...defaultLayout.candidates },
+      announcements: { ...defaultLayout.announcements },
+      dividers: defaultLayout.dividers.map((divider) => ({ ...divider })),
+      texts: defaultLayout.texts.map((text) => ({ ...text, style: { ...text.style } })),
       images: [],
       videos: [],
       shapes: [],
-      layerOrder: DEFAULT_LAYOUT.layerOrder.map((entry) => ({ ...entry })),
+      layerOrder: defaultLayout.layerOrder.map((entry) => ({ ...entry })),
     }));
     reportSuccess('Layout reset to the default. Ctrl+Z to undo.');
   }

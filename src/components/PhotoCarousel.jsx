@@ -48,15 +48,17 @@ function Photo({ photo, fit }) {
       alt=""
       className="absolute inset-0 h-full w-full"
       style={{
-        objectFit: fit,
+        objectFit: photo.fit ?? fit,
         transform: `translate(${photo.offsetX}%, ${photo.offsetY}%) scale(${photo.zoom})`,
       }}
     />
   );
 }
 
-export default function PhotoCarousel({ photos, direction = 'left', speed = 6, fit = 'cover' }) {
-  const [index, setIndex] = useState(0);
+/* holdIndex (editor only): stop on that photo while it is being edited; once
+   it goes back to null the carousel carries on from that same photo. */
+export default function PhotoCarousel({ photos, direction = 'left', speed = 6, fit = 'cover', holdIndex = null }) {
+  const [index, setIndex] = useState(holdIndex ?? 0);
   const [outgoingIndex, setOutgoingIndex] = useState(null);
   const [settled, setSettled] = useState(true);
   const indexRef = useRef(0);
@@ -67,7 +69,17 @@ export default function PhotoCarousel({ photos, direction = 'left', speed = 6, f
   }, [index]);
 
   useEffect(() => {
-    if (photos.length < 2) return undefined;
+    if (holdIndex === null) return;
+    setOutgoingIndex(null);
+    setSettled(true);
+    setIndex(holdIndex);
+    indexRef.current = holdIndex;
+  }, [holdIndex]);
+
+  const holding = holdIndex !== null;
+
+  useEffect(() => {
+    if (photos.length < 2 || holding) return undefined;
 
     const holdMs = Math.max(1, speed) * 1000;
 
@@ -80,7 +92,7 @@ export default function PhotoCarousel({ photos, direction = 'left', speed = 6, f
     }, holdMs);
 
     return () => window.clearInterval(interval);
-  }, [photos.length, speed]);
+  }, [photos.length, speed, holding]);
 
   /* Lets the incoming photo mount off-frame first, then releases it into
      the transition on the next frame - and clears the outgoing layer once

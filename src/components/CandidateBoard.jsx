@@ -1,4 +1,5 @@
 import CandidatePhoto from "./CandidatePhoto";
+import { EMPTY_TEXT } from "../lib/boards";
 import { CARD_DEFAULTS, NAME_BAR_HEIGHT, boardPx } from "../lib/candidateCard";
 
 /*
@@ -42,7 +43,7 @@ function chunkIntoRows(list, size) {
    `look.cardWidth`% of its column, centred; the photo's height is a share
    of the card's width; the bar fills whatever height is left in its row, so
    every bar in a row lines up even when one name runs to two lines. */
-function CandidateCard({ candidate, look }) {
+function CandidateCard({ candidate, look, detailField }) {
   return (
     <div
       className="flex flex-col justify-self-center overflow-hidden rounded-[3px] border border-[#c9a03c] bg-[#2e0505]"
@@ -97,7 +98,7 @@ function CandidateCard({ candidate, look }) {
           {candidate.name}
         </span>
 
-        {candidate.course && (
+        {candidate[detailField] && (
           <span
             className="
               line-clamp-2
@@ -110,9 +111,9 @@ function CandidateCard({ candidate, look }) {
               text-[#2e1604]/80
             "
             style={{ fontSize: boardPx(look.courseSize), textWrap: "balance" }}
-            title={candidate.course}
+            title={candidate[detailField]}
           >
-            {candidate.course}
+            {candidate[detailField]}
           </span>
         )}
 
@@ -126,6 +127,8 @@ export default function CandidateBoard({
   perRow = 2,
   secondsPerCard = 4,
   look = CARD_DEFAULTS,
+  detailField = "course",
+  emptyText = EMPTY_TEXT.candidates,
 }) {
   if (candidates.length === 0) {
     return (
@@ -142,7 +145,7 @@ export default function CandidateBoard({
           text-[#f0d689]
         `}
       >
-        No final interview applicants currently listed.
+        {emptyText}
       </div>
     );
   }
@@ -174,6 +177,7 @@ export default function CandidateBoard({
                     key={`${copy}-${rowIndex}-${cellIndex}`}
                     candidate={candidate}
                     look={look}
+                    detailField={detailField}
                   />
                 ))}
               </div>

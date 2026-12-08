@@ -1,7 +1,10 @@
 rules_version = '2';
 
-// The public board reads everything; only the admin account can change it.
+// The public board reads everything except photo-upload submissions and the
+// upload-link codes; only the admin account can change anything.
 // Add another admin by appending their Firebase Auth UID to the list.
+// Rules are OR'd, so the private collections are excluded from the public
+// read here rather than denied in their own blocks.
 service cloud.firestore {
   match /databases/{database}/documents {
     function isAdmin() {
@@ -9,9 +12,43 @@ service cloud.firestore {
         && request.auth.uid in ['tNRXV3YjwghpgnORmJrOPcGgHKr2'];
     }
 
-    match /{document=**} {
-      allow read: if true;
+    match /{coll}/{rest=**} {
+      allow read: if coll != 'submissions' && coll != 'uploadLinks';
       allow write: if isAdmin();
+    }
+
+    // Knowing a code is the only way to use it: anyone may fetch one by id,
+    // only the admin may list them (see src/lib/firebase/uploads.js).
+    match /uploadLinks/{code} {
+      allow get: if true;
+      allow list: if isAdmin();
+    }
+
+    function activeLink(code) {
+      return code is string
+        && code.matches('^[a-hjkmnp-z2-9]{20}$')
+        && exists(/databases/$(database)/documents/uploadLinks/$(code))
+        && get(/databases/$(database)/documents/uploadLinks/$(code)).data.active == true;
+    }
+
+    // Photos sent from the public /upload/:code page (uploadSubmissions.js).
+    match /submissions/{id} {
+      allow read, update, delete: if isAdmin();
+      allow create: if activeLink(request.resource.data.code)
+        && request.resource.data.keys().hasOnly(['name', 'course', 'interview_date', 'photo_path', 'file_name', 'code', 'created_at'])
+        && request.resource.data.keys().hasAll(['name', 'course', 'interview_date', 'photo_path', 'file_name', 'code', 'created_at'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.course is string
+        && request.resource.data.course.size() <= 160
+        && request.resource.data.interview_date is string
+        && request.resource.data.interview_date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.photo_path is string
+        && request.resource.data.photo_path.matches('^submissions/' + request.resource.data.code + '/[^/]+$')
+        && request.resource.data.file_name is string
+        && request.resource.data.file_name.size() <= 200
+        && request.resource.data.created_at == request.time;
     }
   }
 }

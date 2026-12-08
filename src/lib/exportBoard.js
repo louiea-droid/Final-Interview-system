@@ -136,9 +136,9 @@ export async function captureThisPage() {
 }
 
 /** From the editor: loads the board page off-screen with `layout`, asks it for its picture, and returns it. */
-export async function exportBoardPng(layout) {
+export async function exportBoardPng(layout, board = 'candidates') {
   const iframe = document.createElement('iframe');
-  iframe.src = '/admin/visual-board/preview?export=1';
+  iframe.src = `/admin/visual-board/preview?export=1&board=${board}`;
   iframe.setAttribute('aria-hidden', 'true');
   iframe.tabIndex = -1;
   Object.assign(iframe.style, {

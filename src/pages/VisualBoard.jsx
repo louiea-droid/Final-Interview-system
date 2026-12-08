@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import FullscreenSwitch from "../components/FullscreenSwitch";
 import { subscribeAnnouncements, subscribeCandidates } from "../lib/firebaseBackend";
-import { boardCandidates, nowKey } from "../lib/candidateVisibility";
+import { boardCandidates, nowKey, welcomeInterns } from "../lib/candidateVisibility";
+import { DETAIL_FIELD, EMPTY_TEXT, boardFromSearch } from "../lib/boards";
 import { DEFAULT_BOARD_SETTINGS, subscribeBoardSettings } from "../lib/boardSettings";
 import { isShownOnBoard as isAnnouncementShownOnBoard } from "../lib/announcementVisibility";
 import { DEFAULT_LAYOUT, isVisible, normalizeLayout, subscribeBoardLayout, subscribeDraftLayout } from "../lib/boardLayout";
@@ -149,6 +150,10 @@ export default function DisplayPage({ usePublished = true }) {
 
   useEffect(() => subscribeBoardSettings(setBoardSettings), []);
 
+  /* /visual shows whichever board the admin chose; the draft preview and the
+     export are told which one in the URL. */
+  const board = usePublished ? boardSettings.liveBoard : boardFromSearch(window.location.search);
+
   /* Export PNG (?export=1): the editor loads this page off-screen and asks it
      for a picture of itself - the capture code only loads in that case. */
   const [isExport] = useState(
@@ -243,10 +248,12 @@ export default function DisplayPage({ usePublished = true }) {
 
   /* Filtered here rather than on arrival, so the "hide past candidates"
      setting and the hide time passing (the 30s tick above) both re-apply it. */
-  const candidates = useMemo(
-    () => boardCandidates(rawCandidates, boardSettings, nowKey(new Date(announcementsNow))),
-    [rawCandidates, boardSettings, announcementsNow]
-  );
+  const candidates = useMemo(() => {
+    const now = nowKey(new Date(announcementsNow));
+    return board === "welcome"
+      ? welcomeInterns(rawCandidates, now)
+      : boardCandidates(rawCandidates, boardSettings, now);
+  }, [rawCandidates, boardSettings, announcementsNow, board]);
 
   const announcements = useMemo(
     () =>
@@ -292,8 +299,8 @@ export default function DisplayPage({ usePublished = true }) {
 
   useEffect(() => {
     if (isExport) return undefined;
-    return usePublished ? subscribeBoardLayout(setLayout) : subscribeDraftLayout(setLayout);
-  }, [usePublished, isExport]);
+    return usePublished ? subscribeBoardLayout(setLayout, board) : subscribeDraftLayout(setLayout, board);
+  }, [usePublished, isExport, board]);
 
   /*
    * The board holds a 16:9 frame so that what the editor's canvas shows is
@@ -385,6 +392,8 @@ export default function DisplayPage({ usePublished = true }) {
           perRow={box.perRow ?? 2}
           secondsPerCard={box.secondsPerCard ?? 4}
           look={normalizeCardSettings(box)}
+          detailField={DETAIL_FIELD[board]}
+          emptyText={EMPTY_TEXT[board]}
         />
       </div>
     );

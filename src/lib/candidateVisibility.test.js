@@ -1,7 +1,7 @@
 // Run with: node src/lib/candidateVisibility.test.js
 import assert from 'node:assert/strict';
 
-import { boardCandidates, isPastInterview, nowKey } from './candidateVisibility.js';
+import { boardCandidates, isPastInterview, nowKey, welcomeInterns, welcomeSamples } from './candidateVisibility.js';
 
 // nowKey: the date and time in Manila, whatever the machine's own zone
 assert.equal(nowKey(new Date('2026-09-28T15:59:00Z')), '2026-09-28 23:59', '11:59pm in Manila');
@@ -31,5 +31,34 @@ const ids = (settings, now) => boardCandidates(rows, settings, now).map((c) => c
 assert.deepEqual(ids({ hidePastCandidates: false }, '2026-09-28 12:00'), ['d', 'b', 'a']);
 assert.deepEqual(ids({ hidePastCandidates: true }, '2026-09-28 12:00'), ['d', 'a']);
 assert.deepEqual(ids({ hidePastCandidates: true, hidePastTime: '12:00' }, '2026-09-28 12:00'), ['d']);
+
+// welcomeInterns: hired, starting today in Manila, not switched off; ignores show_in_visual; by name
+const hires = [
+  { name: 'Zoe', status: 'Hired', start_date: '2026-09-29', show_in_visual: false },
+  { name: 'Ana', status: 'Hired', start_date: '2026-09-29' },
+  { name: 'Off', status: 'Hired', start_date: '2026-09-29', show_on_welcome: false },
+  { name: 'Old', status: 'Hired', start_date: '2026-09-28' },
+  { name: 'Not', status: 'Completed', start_date: '2026-09-29' },
+];
+assert.deepEqual(welcomeInterns(hires, nowKey(new Date('2026-09-28T16:00:00Z'))).map((c) => c.name), ['Ana', 'Zoe'], 'from midnight Manila');
+assert.deepEqual(welcomeInterns(hires, nowKey(new Date('2026-09-28T15:59:00Z'))).map((c) => c.name), ['Old'], 'not before');
+assert.deepEqual(welcomeInterns(hires, nowKey(new Date('2026-09-29T16:00:00Z'))), [], 'gone the next day');
+assert.deepEqual(
+  welcomeInterns([...hires, { status: 'Hired', start_date: '2026-09-29' }], '2026-09-29 00:00').map((c) => c.name),
+  [undefined, 'Ana', 'Zoe'],
+  'a nameless row sorts first instead of crashing'
+);
+
+// welcomeSamples: latest hires first (fresh ids), topped up with placeholders
+{
+  const s = welcomeSamples([
+    { id: 'a', status: 'Hired', start_date: '2026-01-01', name: 'Old' },
+    { id: 'b', status: 'Hired', start_date: '2026-05-01', name: 'New' },
+    { id: 'c', status: 'Scheduled', name: 'Not hired' },
+  ]);
+  assert.deepEqual(s.map((c) => c.name), ['New', 'Old', 'New Intern']);
+  assert.deepEqual(s.map((c) => c.id), ['sample-b', 'sample-a', 'sample-0']);
+  assert.equal(welcomeSamples([]).length, 3);
+}
 
 console.log('candidateVisibility: all checks passed');

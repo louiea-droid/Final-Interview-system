@@ -7,6 +7,7 @@
 
 import { onSnapshot, setDoc } from 'firebase/firestore';
 import { boardSettingsDoc } from './firebase/collections';
+import { normalizeBoard } from './boards';
 
 export const DEFAULT_BOARD_SETTINGS = {
   /* no candidate box at all while nobody is listed, instead of the
@@ -16,6 +17,8 @@ export const DEFAULT_BOARD_SETTINGS = {
   hidePastCandidates: false,
   /* "HH:MM" Manila time on the interview day to drop them at */
   hidePastTime: '23:59',
+  /* which board /visual shows: 'candidates' or 'welcome' */
+  liveBoard: 'candidates',
 };
 
 function normalizeBoardSettings(data) {
@@ -24,6 +27,7 @@ function normalizeBoardSettings(data) {
     hideEmptyCandidates: data?.hideEmptyCandidates === true,
     hidePastCandidates: data?.hidePastCandidates === true,
     hidePastTime: typeof time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : DEFAULT_BOARD_SETTINGS.hidePastTime,
+    liveBoard: normalizeBoard(data?.liveBoard),
   };
 }
 

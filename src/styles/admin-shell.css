@@ -596,9 +596,11 @@
   z-index: var(--z-overlay);
 }
 
-/* a popover opened from inside a dialog has to clear the dialog */
+/* a popover opened from inside a dialog has to clear the dialog. The
+   fallback covers pages outside .admin-layout (the public /upload page),
+   where --z-popover isn't defined and the picker dropped behind the page. */
 .date-field-popover {
-  z-index: var(--z-popover);
+  z-index: var(--z-popover, 110);
 }
 
 /* =========================================

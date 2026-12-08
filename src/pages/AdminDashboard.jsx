@@ -26,7 +26,7 @@ import {
   formatLongDate,
   toDayKey,
 } from '../lib/adminTime';
-import { isShownOnBoard as isCandidateShownOnBoard } from '../lib/candidateVisibility';
+import { isShownOnBoard as isCandidateShownOnBoard, nowKey, welcomeInterns } from '../lib/candidateVisibility';
 import { isShownOnBoard as isAnnouncementShownOnBoard, isUpcoming } from '../lib/announcementVisibility';
 import { isVisible, subscribeBoardLayout } from '../lib/boardLayout';
 import { isCarousel } from '../lib/shapeStyle';
@@ -243,18 +243,15 @@ export default function AdminPage() {
     // the board can still be part of today's list, and vice versa.
     const shownOnBoard = allCandidates.filter(isCandidateShownOnBoard).length;
 
-    // Placeholder for the intern-tracking page that's coming later - for
-    // now, "new" means added today.
-    const newInterns = allCandidates.filter((c) =>
-      isSameDay(c.created_at, new Date(), LIST_TIME_ZONE)
-    ).length;
+    const newInterns = welcomeInterns(allCandidates, nowKey()).length;
 
     return {
       total,
       shownOnBoard,
       newInterns,
     };
-  }, [allCandidates, totalCandidates]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `now` re-runs it as the Manila day rolls over
+  }, [allCandidates, totalCandidates, now]);
 
   // Photos held by every visible photo-frame shape on the board - a static
   // frame counts its one photo, a carousel frame counts every photo it
@@ -388,14 +385,14 @@ export default function AdminPage() {
 
         </div>
 
-        <div className="metric-card">
+        <Link to="/admin/hired" className="metric-card">
 
           <div className="metric-top">
             <div className="metric-icon">
               <UserPlus size={14} strokeWidth={2.2} />
             </div>
 
-            New Interns
+            Starting today
           </div>
 
           <div className="metric-value-row">
@@ -405,10 +402,10 @@ export default function AdminPage() {
           </div>
 
           <div className="metric-description">
-            Added today
+            on the Welcome board
           </div>
 
-        </div>
+        </Link>
 
         <div className="metric-stack">
 
@@ -1005,6 +1002,9 @@ function getStatusClass(status) {
 
     case 'Cancelled':
       return 'status-cancelled';
+
+    case 'Hired':
+      return 'status-hired';
 
     default:
       return '';

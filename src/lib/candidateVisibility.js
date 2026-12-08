@@ -51,3 +51,29 @@ export function boardCandidates(rows, settings, now) {
     )
     .sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
 }
+
+// Hired interns starting today (Manila), for the welcome board. Ignores show_in_visual.
+export function welcomeInterns(rows, now) {
+  const today = now.slice(0, 10);
+  return rows
+    .filter((c) => c.status === 'Hired' && c.start_date === today && c.show_on_welcome !== false)
+    .sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+}
+
+/* Stand-in cards for the Welcome board editor when nobody starts today, so the
+   box can still be designed: the latest hires (real photos), topped up with
+   placeholders. Editor canvas only - never the TV or the export. */
+export function welcomeSamples(rows, count = 3) {
+  const latest = rows
+    .filter((c) => c.status === 'Hired')
+    .sort((a, b) => (b.start_date || '').localeCompare(a.start_date || ''))
+    .slice(0, count)
+    .map((c) => ({ ...c, id: `sample-${c.id}` }));
+  const filler = Array.from({ length: count - latest.length }, (_, i) => ({
+    id: `sample-${i}`,
+    name: 'New Intern',
+    course: 'BS Course',
+    department: 'Department',
+  }));
+  return [...latest, ...filler];
+}

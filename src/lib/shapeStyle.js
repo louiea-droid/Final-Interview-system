@@ -181,6 +181,7 @@ function normalizePhoto(entry) {
     zoom: clamp(Number.isFinite(Number(entry.zoom)) ? Number(entry.zoom) : 1, 1, 4),
     offsetX: clamp(Number.isFinite(Number(entry.offsetX)) ? Number(entry.offsetX) : 0, -50, 50),
     offsetY: clamp(Number.isFinite(Number(entry.offsetY)) ? Number(entry.offsetY) : 0, -50, 50),
+    ...(entry.fit === 'contain' || entry.fit === 'cover' ? { fit: entry.fit } : {}),
   };
 }
 

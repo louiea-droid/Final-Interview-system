@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 
@@ -11,21 +11,25 @@ import './styles/login.css';
 import { ToastProvider } from './components/ToastProvider';
 import RequireAuth from './components/RequireAuth';
 
-import VisualBoard from './pages/VisualBoard';
-import AdminLogin from './pages/AdminLogin';
-import AdminLayout from './pages/AdminLayout';
-import AdminDashboard from './pages/AdminDashboard';
-import AdminHistory from './pages/AdminHistory';
-import AdminRecords from './pages/AdminRecords';
-import AdminAnnouncements from './pages/AdminAnnouncements';
-import AdminVisualBoard from './pages/AdminVisualBoard';
-import AdminSettings from './pages/AdminSettings';
-import AdminHelp from './pages/AdminHelp';
+const VisualBoard = lazy(() => import('./pages/VisualBoard'));
+const AdminLogin = lazy(() => import('./pages/AdminLogin'));
+const AdminLayout = lazy(() => import('./pages/AdminLayout'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const AdminHistory = lazy(() => import('./pages/AdminHistory'));
+const AdminHired = lazy(() => import('./pages/AdminHired'));
+const AdminRecords = lazy(() => import('./pages/AdminRecords'));
+const AdminAnnouncements = lazy(() => import('./pages/AdminAnnouncements'));
+const AdminVisualBoard = lazy(() => import('./pages/AdminVisualBoard'));
+const AdminSettings = lazy(() => import('./pages/AdminSettings'));
+const AdminHelp = lazy(() => import('./pages/AdminHelp'));
+const UploadPhotos = lazy(() => import('./pages/UploadPhotos'));
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
       <ToastProvider>
+        {/* each page is its own chunk: the TV board and phone uploaders skip the admin code */}
+        <Suspense fallback={null}>
         <Routes>
           {/* the board is the public face of the app */}
           <Route path="/" element={<Navigate to="/visual" replace />} />
@@ -60,6 +64,7 @@ createRoot(document.getElementById('root')).render(
           >
             <Route index element={<AdminDashboard />} />
             <Route path="history" element={<AdminHistory />} />
+            <Route path="hired" element={<AdminHired />} />
             <Route path="records" element={<AdminRecords />} />
             <Route path="announcements" element={<AdminAnnouncements />} />
             <Route path="visual-board" element={<AdminVisualBoard />} />
@@ -67,8 +72,12 @@ createRoot(document.getElementById('root')).render(
             <Route path="help" element={<AdminHelp />} />
           </Route>
 
+          {/* public: the shared photo upload link / QR (Settings > Upload link) */}
+          <Route path="/upload/:code" element={<UploadPhotos />} />
+
           <Route path="*" element={<Navigate to="/visual" replace />} />
         </Routes>
+        </Suspense>
       </ToastProvider>
     </BrowserRouter>
   </StrictMode>

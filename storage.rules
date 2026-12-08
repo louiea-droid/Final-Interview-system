@@ -9,11 +9,32 @@ service firebase.storage {
         && request.auth.uid in ['tNRXV3YjwghpgnORmJrOPcGgHKr2'];
     }
 
-    match /{allPaths=**} {
+    // Board videos: matches MAX_VIDEO_BYTES (200MB) in useBoardLayoutEditor.js.
+    match /board-videos/{file} {
       allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.size < 200 * 1024 * 1024
+        && request.resource.contentType.matches('video/(mp4|webm|ogg|quicktime)');
+    }
+
+    // Everything is public except photos sent from the upload page. Rules are
+    // OR'd, so submissions/ is excluded here rather than denied below.
+    match /{folder}/{allPaths=**} {
+      allow read: if folder != 'submissions';
       allow write: if isAdmin()
         && request.resource.size < 10 * 1024 * 1024
         && request.resource.contentType.matches('image/.*');
+    }
+
+    // Photos from the public /upload/:code page: anyone holding an active
+    // link code may add one (never overwrite); only the admin reads or
+    // removes them. The link lives in Firestore uploadLinks/{code}.
+    match /submissions/{code}/{file} {
+      allow create: if code.matches('^[a-hjkmnp-z2-9]{20}$')
+        && firestore.get(/databases/(default)/documents/uploadLinks/$(code)).data.active == true
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('image/(png|jpeg|webp)');
+      allow read, delete: if isAdmin();
     }
   }
 }

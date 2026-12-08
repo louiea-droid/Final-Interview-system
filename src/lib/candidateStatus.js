@@ -4,6 +4,7 @@ const STATUS_PILL_CLASSES = {
   'In Progress': 'candidate-status progress',
   Completed: 'candidate-status completed',
   Cancelled: 'candidate-status cancelled',
+  Hired: 'candidate-status hired',
 };
 
 /*

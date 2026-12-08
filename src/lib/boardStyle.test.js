@@ -88,4 +88,14 @@ assert.deepEqual(normalizeTextStyle({ outline: { width: 99, color: 'x' } }, DEFA
 });
 assert.equal(normalizeTextStyle({ italic: 'yes' }, DEFAULT_EXTRA_TEXT_STYLE).italic, false);
 
+
+// carousel photos keep their own fit (contain/cover); anything else drops it
+const [carouselFrame] = normalizeShapes([{
+  id: 'cf', kind: 'frame', x: 50, y: 50, width: 20, height: 10,
+  photos: [{ url: 'a.jpg', fit: 'contain' }, { url: 'b.jpg', fit: 'stretch' }, { url: 'c.jpg' }, { url: 'd.jpg', fit: 'cover' }],
+}]);
+assert.equal(carouselFrame.photos[0].fit, 'contain');
+assert.equal(carouselFrame.photos[1].fit, undefined);
+assert.equal(carouselFrame.photos[2].fit, undefined);
+assert.equal(carouselFrame.photos[3].fit, 'cover');
 console.log('boardStyle: all checks passed');

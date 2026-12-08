@@ -524,8 +524,133 @@ Original design notes:
 - **Better accuracy** would need a paid API (Photoroom, remove.bg) through a
   Cloud Function. Idea: auto-tick Keep original for already-transparent PNGs.
 
+## Session of 2026-11-30: photo upload link (built, uncommitted)
+
+- **Name/course from the file name:** the Add candidates form fills empty
+  Name/Course boxes from a photo named "NAME  COURSE.png" (2+ spaces, tab or
+  " - " between). Camera names give nothing. `src/lib/photoFileName.js`
+  (test `photoFileName.test.js`). A note under Course says so until edited.
+- **Upload page:** spec `docs/superpowers/specs/2026-11-30-photo-upload-page-design.md`,
+  plan `docs/superpowers/plans/2026-11-30-photo-upload-page.md`, ledger
+  `.superpowers/sdd/2026-11-30-photo-upload-page/progress.md`.
+  - Public `/upload/:code` (layout B: date once, photo cards). Over-10 MB
+    photos are shrunk to 2400 px JPEG on the phone.
+  - Settings > Upload link: on/off, Copy, QR (`qrcode`), Download QR, Make
+    a new link. Records > "New uploads" inbox (Share link, Add to form,
+    Delete); saving the Add form clears those uploads.
+  - **Needs the user:** deploy rules (`firebase deploy --only
+    firestore:rules,storage`, accept the one-time cross-service prompt), run
+    the `gsutil cors set` command (Add to form downloads the photo), then a
+    real end-to-end try with the real admin.
+  - Not verified: any real send (no active link can exist before the deploy).
+  - Final review (opus): 3 Important fixed (long file names cut to 200,
+    exactly-10 MB files shrunk, a refused send re-checks the link before
+    saying it's off). Minors fixed 2026-11-30 except the per-link quota (open).
+  - The upload page was redesigned at the user's request: logo, Playfair
+    heading, a plum "invitation card" with a gold hairline frame, steps 1-2.
+  - Deploy note: Storage rules use `firestore.get`, so the Storage service
+    agent needs Firestore read access (the deploy prompts for it once). If
+    that's declined, every public upload is refused.
+
 ## Session of 2026-12-01: Help page (built, uncommitted)
 - `/admin/help` (`src/pages/AdminHelp.jsx`), sidebar link under Settings. Text only, for a new admin.
   Spec `docs/superpowers/specs/2026-12-01-help-page-design.md`, plan `docs/superpowers/plans/2026-12-01-help-page.md`.
 - Every label in it was checked against the code by a reviewer. **When a button is renamed, update the Help text too.**
   The shortcuts table reads `editorShortcuts.js`, so it stays in sync by itself.
+
+## Session of 2026-12-02: live clock on the board (built, uncommitted)
+- **What it is:** a clock is an ordinary text containing `{time}` or `{date}`.
+  `TextContent.jsx` fills the tokens in and ticks every second, but only for
+  texts that contain a token.
+- **Settings:** each text has `clock: { timeZone, seconds }`, kept by
+  `normalizeText`. The default is Manila with seconds.
+- **Where:**
+  - the helpers and tests are `src/lib/clockTokens.js` and
+    `clockTokens.test.js`;
+  - Text tab → Clock adds one;
+  - the Text panel shows Time zone and Show seconds when a token is present.
+- **Older browsers:** `Intl.supportedValuesOf` is missing before Safari 15.4,
+  so `TIME_ZONES` falls back to a short list. `zoneOptions` keeps a saved
+  zone the browser spells differently.
+- **Plan:** `docs/superpowers/plans/2026-12-02-board-clock.md`.
+- **Since then:** all clocks share one timer aligned to the real second (`subscribeSecond`); the Text tab has 16 clock templates (`CLOCK_PRESETS` in textPresets.js) with live previews.
+- **Deferred minors (now fixed):**
+  - the tick isn't lined up with the real second (up to 1 s lag);
+  - the Clock preset button shows a static sample time.
+- **Not verified:** a real save and the clock on `/visual` (the throwaway
+  account can't write). The canvas render is the same `TextContent`.
+
+## Session of 2026-12-07: hired interns and the Welcome board (built, uncommitted)
+Spec `docs/superpowers/specs/2026-12-07-hired-interns-welcome-board-design.md`, plan
+`docs/superpowers/plans/2026-12-07-hired-interns-welcome-board.md`, ledger with every ruling
+`.superpowers/sdd/2026-12-07-hired-interns-welcome-board/progress.md`.
+- **Records is now "Interviews"** (labels only; routes `/admin/records` and `/admin/history` stay).
+- **Hiring:** each Interviews row has Mark as hired / Edit hire (`HireDialog.jsx`, writes itself).
+  Fields on the candidate: `status: 'Hired'`, `status_before_hire`, `start_date`, `department`,
+  `show_on_welcome`. Undo restores the earlier status. The Edit form shows a Hired pill instead of
+  the Status select and `statusOnSave` never un-hires. Helpers: `src/lib/hiring.js` (tested).
+- **Hired page** `/admin/hired` (`AdminHired.jsx`): Starting today / All hires, Show on Welcome board switch.
+  Dashboard card is now "Starting today".
+- **Two boards:** `src/lib/boards.js` (tested). Welcome board docs `settings/welcomeLayoutDraft` and
+  `settings/welcomeLayout`; History entries carry `board` (missing = candidates), 10 kept per board.
+  Every boardLayout.js function takes `board` last (default 'candidates'). The editor remounts per
+  board (`?board=welcome`, `<BoardEditor key={board}>`); first open seeds the welcome draft from the
+  candidate board with the heading "Welcome to the team". Switching resets zoom and the clipboard.
+- **Welcome box** = the built-in `layout.candidates` box fed by `welcomeInterns` (hired, start date =
+  today in Manila, `show_on_welcome !== false`, ignores `show_in_visual`, by name); cards show department.
+- **TV:** Settings > Live Board > "Showing on the TV" (`liveBoard` in `settings/board`); `/visual` follows it live.
+- **Needs the user (throwaway account can't write):** mark someone hired for today, publish the Welcome
+  board, switch the TV in Settings, check `/visual`; then undo the test hire.
+- **Fixed later the same day:** the Hire dialog refocuses itself after a refused save (Esc/Tab work again);
+  the editor bar is a size container and below 1240 px Export PNG and History go icon-only
+  (`.vb-toolbar-button-compact`), so Publish stays on the row at 1366 px. Both checked in the browser.
+- **Department is a dropdown** in the Hire dialog: the fixed list `DEPARTMENTS` in hiring.js (32 names
+  the user gave) plus any department already used on a hire (e.g. "LAWG"), A–Z. The list lives in
+  `DEPARTMENT_COLORS` (name → [background, text]); add a department there. The Hired page shows each
+  department as a coloured tag under the course (`.department-tag`); unlisted ones get a plain grey tag.
+- **Open minors:** Mark as hired isn't inside the Edit form (row
+  only); two-tab stale status on Interviews; editor shows no sample cards when nobody starts today.
+
+### Editable departments + light-mode pass (2026-12-08, uncommitted)
+- Settings > Departments (`DepartmentsPanel.jsx`) edits the list stored at `settings/departments`
+  (`{ list: [{ name, bg, fg }] }`, `src/lib/departments.js`). Until first saved, the list is
+  `DEPARTMENT_COLORS` plus departments already used on hires (`startingDepartments`). A rename
+  also moves every hire in that department (one batch, `saveRename`); removing keeps old hires'
+  name as a grey tag. Each row has tag/text colour pickers (`DepartmentColors`, saves 400 ms after the last change); new departments start grey. Pure helpers
+  and tests in hiring.js / hiring.test.js. `departmentSuggestions` is gone; use `useDepartments(rows)`.
+- `.admin-layout` sets `color-scheme` (dark / light), so native select popups follow the theme.
+- Light mode fixes: confirmation popups (Hire dialog, delete confirm) were dark cards; Announcement
+  Style selects were #d8d8d8; header clocks were boxed; editor labels/board switch darkened.
+- **Vite's watcher here misses some quick successive edits.** If the browser shows old code,
+  `touch` the file (check with `curl localhost:5173/src/...`).
+- Not verified: a real rename/add/remove save (the throwaway account's writes are refused).
+
+### Leftovers batch (2026-12-08, uncommitted, checked in the browser)
+- **Edit form:** Mark as hired / Edit hire sits under the Status select (`.record-edit-status`), opening HireDialog.
+- **Welcome editor sample cards:** when nobody starts today the canvas shows `welcomeSamples` (latest 3 hires,
+  topped up with "New Intern" placeholders) with a "Sample cards" badge. Editor canvas only.
+- **Settings sections** (shared `SettingsSection` wrapper in AdminSettings.jsx):
+  - Board status (`BoardStatusPanel.jsx`): last publish per board (history), draft vs live, Preview / Edit / Open the TV board.
+  - Header clocks (`HeaderClocksPanel.jsx`, `src/lib/headerClocks.js`, tested): per-browser localStorage
+    `admin-header-clocks`; AdminLayout reads `useHeaderClocks()`.
+  - Backups (`BackupsPanel.jsx`, `src/lib/backups.js`, tested): candidates CSV (BOM, formula-safe), layout
+    download (draft) and restore into the draft (`restoreDraftLayout`, version-checked, awaited).
+  - Account: "Send reset email" (`sendPasswordReset` in auth.js).
+- **Layouts compare with `layoutKey`** (boards.js): Firestore doesn't keep object key order, so
+  `JSON.stringify` comparisons said "unpublished" for identical layouts. The editor's Publish dot uses it too.
+- **storage.rules** also allows `video/quicktime` (the fill picker accepts .mov). The video rule needs the deploy.
+- Not verified: a real restore and a real reset email to the admin (throwaway account).
+
+### Carousel photo popup (2026-12-07, uncommitted)
+- Clicking a carousel thumbnail in the frame panel opens **Edit photo** (`src/components/CarouselPhotoDialog.jsx`):
+  a preview in the frame's own shape (aspect from width/height on the 16:9 board), drag to move, Zoom slider,
+  "Show whole photo (no cropping)", Reset / Cancel / Save (one undo step). It replaced the inline sliders.
+- Each carousel photo can store its own `fit` ('cover' | 'contain'), kept by `normalizePhoto` in shapeStyle.js
+  (tested in boardStyle.test.js); PhotoCarousel uses `photo.fit ?? frame fit`.
+- **Gotcha:** don't portal popups to `document.body`. The admin CSS variables (`--z-overlay` etc.) live on
+  `.admin-layout`, so outside it `.confirmation-overlay` gets z-index auto and the editor draws over it. This
+  popup is a native `<dialog>` with `showModal()` (top layer), rendered in place.
+- **What the preview shows is what the carousel shows:** while the popup is open, that frame's canvas carousel
+  stops on the photo (`holdIndex` on PhotoCarousel, editor only) and mirrors the unsaved values live
+  (`onDraftChange` → `photoDraft`). Save keeps them and the carousel carries on from that photo; Cancel restores.
+  Checked in the browser: identical translate/scale/fit values in the preview and on the canvas.
