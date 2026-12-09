@@ -15,14 +15,17 @@ import {
 import { resolveTextStyle } from "../lib/textStyle";
 import { isCarousel, isZigzag, mediaStrokeCss, resolveShapeStyle } from "../lib/shapeStyle";
 import { withOpacity } from "../lib/opacity";
-import { normalizeCardSettings } from "../lib/candidateCard";
+import { normalizeCardSettings, scrollsCards } from "../lib/candidateCard";
 import { resolveAnimationCss } from "../lib/animationStyle";
 import { LOGO_BASE_WIDTH, PHOTO_BASE_WIDTH, positionStyle, scaledPositionStyle } from "../lib/boardGeometry";
 import PhotoCarousel from "../components/PhotoCarousel";
 import PhotoAdjuster from "../components/PhotoAdjuster";
 import VideoAdjuster from "../components/VideoAdjuster";
 import TextContent from "../components/TextContent";
-import CandidateBoard from "../components/CandidateBoard";
+import CandidateBoard, { CandidateCard, cardSlotStyle } from "../components/CandidateBoard";
+import { assignSlots, entranceStyle, slotLook } from "../lib/cardSlots";
+import { useDepartments } from "../lib/departments";
+import { departmentColor } from "../lib/hiring";
 import AnnouncementBanner from "../components/AnnouncementBanner";
 import ZigzagRule from "../components/ZigzagRule";
 
@@ -255,6 +258,9 @@ export default function DisplayPage({ usePublished = true }) {
       : boardCandidates(rawCandidates, boardSettings, now);
   }, [rawCandidates, boardSettings, announcementsNow, board]);
 
+  // the department tag colours from Settings, for cards that use them
+  const departments = useDepartments(rawCandidates);
+
   const announcements = useMemo(
     () =>
       rawAnnouncements
@@ -372,7 +378,7 @@ export default function DisplayPage({ usePublished = true }) {
   /* The candidate board, as a positioned and sized box. */
   function renderCandidatesLayer() {
     const box = layout.candidates;
-    if (!isVisible(box)) return null;
+    if (!isVisible(box) || !scrollsCards(box, board)) return null;
     if (boardSettings.hideEmptyCandidates && candidates.length === 0) return null;
 
     return (
@@ -394,6 +400,7 @@ export default function DisplayPage({ usePublished = true }) {
           look={normalizeCardSettings(box)}
           detailField={DETAIL_FIELD[board]}
           emptyText={EMPTY_TEXT[board]}
+          barColorsFor={box.departmentColors ? (c) => departmentColor(c.department, departments) : null}
         />
       </div>
     );
@@ -458,8 +465,61 @@ export default function DisplayPage({ usePublished = true }) {
     );
   }
 
+  /* One card slot, when the box doesn't scroll: the person it holds today,
+     or nothing - an empty slot is left off the TV. */
+  function renderCardLayer(id) {
+    const box = layout.candidates;
+    if (scrollsCards(box, board)) return null;
+    const slots = assignSlots(layout.cards, candidates, {
+      order: box.cardOrder,
+      showMore: box.showMore,
+      recentre: box.recentre,
+    });
+    const slot = slots.find(({ card }) => card.id === id);
+    if (!slot) return null;
+
+    // nobody today: one empty message, centred across the area the slots cover
+    if (!slot.person && !slot.more) {
+      if (candidates.length || slot !== slots[0] || boardSettings.hideEmptyCandidates) return null;
+      const left = Math.min(...slots.map(({ card }) => card.x - card.width / 2));
+      const right = Math.max(...slots.map(({ card }) => card.x + card.width / 2));
+      const y = slots.reduce((sum, { card }) => sum + card.y, 0) / slots.length;
+      return (
+        <div
+          key={id}
+          className="absolute text-center text-[clamp(11px,1.3vw,14px)] text-[#f0d689]"
+          style={{ left: `${left}%`, width: `${right - left}%`, top: `${y}%`, transform: "translateY(-50%)" }}
+        >
+          {EMPTY_TEXT[board]}
+        </div>
+      );
+    }
+
+    const shown = slots.filter((s) => s.person || s.more);
+    // keyed by who it shows, so a new person in the slot plays the entrance again
+    return (
+      <div
+        key={`${id}:${slot.person?.id ?? `more${slot.more}`}`}
+        className="absolute"
+        style={{
+          ...withOpacity(cardSlotStyle(slot.card), slot.card),
+          ...entranceStyle(box.entrance, shown.indexOf(slot)),
+        }}
+      >
+        <CandidateCard
+          candidate={slot.person ?? {}}
+          more={slot.more}
+          look={slotLook(box, slot.card)}
+          detailField={DETAIL_FIELD[board]}
+          barColors={box.departmentColors && slot.person ? departmentColor(slot.person.department, departments) : null}
+        />
+      </div>
+    );
+  }
+
   function renderLayer(entry) {
     if (entry.kind === "divider") return renderDividerLayer(entry.id);
+    if (entry.kind === "card") return renderCardLayer(entry.id);
     if (entry.kind === "candidates") return renderCandidatesLayer();
     if (entry.kind === "announcements") return renderAnnouncementsLayer();
 

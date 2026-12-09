@@ -47,7 +47,8 @@ import {
 } from './textStyle';
 import { MEDIA_STROKE, normalizeShapes, normalizeStroke } from './shapeStyle';
 import { normalizeOpacity } from './opacity';
-import { CARD_DEFAULTS, normalizeCardSettings } from './candidateCard';
+import { CARD_DEFAULTS, defaultCardSlots, normalizeCardSettings } from './candidateCard';
+import { ENTRANCES, normalizeSlotLook } from './cardSlots';
 import { DEFAULT_ANIMATION, normalizeAnimation } from './animationStyle';
 import { cleanLayerName } from './layerNames';
 import { normalizeClock } from './clockTokens';
@@ -95,6 +96,8 @@ export const DEFAULT_CANDIDATES = {
   perRow: 2,
   ...CARD_DEFAULTS,
 };
+
+const DEFAULT_CARDS = defaultCardSlots(DEFAULT_CANDIDATES);
 
 export const DEFAULT_ANNOUNCEMENTS = {
   /* off by default - turn it on from the Layers panel when it is wanted */
@@ -153,6 +156,7 @@ export const DEFAULT_LAYOUT = {
   // { id, x, y, length, thickness, orientation, visible, locked?, groupId? }
   dividers: [{ ...DEFAULT_DIVIDER, id: 'divider-1' }],
   shapes: [], // { id, kind, x, y, width, height, rotation, radius, layer, fill, stroke, visible, locked?, groupId? }
+  cards: DEFAULT_CARDS, // { id, x, y, width, rotation, visible, locked?, groupId? } - see normalizeCards
   /*
    * Paint order, back to front, across every kind at once - the layers
    * panel lists it in reverse (front first) and reorders it directly. The
@@ -166,6 +170,7 @@ export const DEFAULT_LAYOUT = {
     { kind: 'announcements', id: null },
     { kind: 'text', id: 'heading' },
     { kind: 'text', id: 'closing' },
+    ...DEFAULT_CARDS.map((card) => ({ kind: 'card', id: card.id })),
   ],
 };
 
@@ -221,6 +226,7 @@ function normalizeLayerOrder(saved, layout) {
     ...layout.images.map((item) => ({ kind: 'image', id: item.id })),
     ...layout.videos.map((item) => ({ kind: 'video', id: item.id })),
     ...layout.shapes.map((item) => ({ kind: 'shape', id: item.id })),
+    ...layout.cards.map((item) => ({ kind: 'card', id: item.id })),
   ];
   const realKeys = new Set(real.map(layerKey));
 
@@ -301,7 +307,42 @@ function normalizeBox(box, defaults) {
         }),
     /* the candidate board's card look (sizes, name bar) - see candidateCard.js */
     ...(defaults.perRow === undefined ? {} : normalizeCardSettings(source)),
+    /* unset = the board's default (scrollsCards in candidateCard.js) */
+    ...(defaults.perRow !== undefined && typeof source.scroll === 'boolean' ? { scroll: source.scroll } : {}),
+    /* card slot options - see assignSlots / entranceStyle in cardSlots.js */
+    ...(defaults.perRow === undefined
+      ? {}
+      : {
+          cardOrder: source.cardOrder === 'department' ? 'department' : 'default',
+          showMore: source.showMore === true,
+          recentre: source.recentre === true,
+          departmentColors: source.departmentColors === true,
+          entrance: ENTRANCES[source.entrance] ? source.entrance : 'none',
+        }),
   };
+}
+
+/* The card slots used when the candidate box doesn't scroll. A layout from
+   before slots existed gets three, laid out where the box's row would be. */
+function normalizeCards(cards, box) {
+  if (!Array.isArray(cards)) return defaultCardSlots(box);
+
+  return cards
+    .filter((item) => item && typeof item === 'object' && item.id)
+    .map((item) => ({
+      id: item.id,
+      x: clamp(item.x, 0, 100),
+      y: clamp(item.y, 0, 100),
+      width: clamp(item.width, 3, 100),
+      rotation: Number.isFinite(item.rotation) ? clamp(item.rotation, -180, 180) : 0,
+      opacity: normalizeOpacity(item.opacity),
+      visible: item.visible !== false,
+      locked: item.locked === true,
+      ...(item.groupId ? { groupId: item.groupId } : {}),
+      ...(cleanLayerName(item.name) ? { name: cleanLayerName(item.name) } : {}),
+      ...(typeof item.pin === 'string' || typeof item.pin === 'number' ? { pin: item.pin } : {}),
+      ...(normalizeSlotLook(item.look) ? { look: normalizeSlotLook(item.look) } : {}),
+    }));
 }
 
 /* A dropped-in photo or video. Positions and sizing are left as loosely
@@ -377,6 +418,7 @@ export function normalizeLayout(parsed) {
     videos: normalizeMedia(parsed.videos),
     shapes: normalizeShapes(parsed.shapes),
   };
+  layout.cards = normalizeCards(parsed.cards, layout.candidates);
 
   layout.version = LAYOUT_VERSION;
   layout.revision = LAYOUT_REVISION;

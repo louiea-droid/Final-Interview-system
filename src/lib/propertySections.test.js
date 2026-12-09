@@ -7,9 +7,11 @@ assert.ok(SECTION_NAMES.includes('Position & size'));
 
 assert.deepEqual(defaultOpenSections('text'), ['Font', 'Fill']);
 assert.deepEqual(defaultOpenSections('shape'), ['Fill', 'Position & size']);
-for (const kind of ['logo', 'image', 'video', 'divider', 'candidates', 'announcements']) {
+for (const kind of ['logo', 'image', 'video', 'divider', 'announcements']) {
   assert.deepEqual(defaultOpenSections(kind), ['Position & size']);
 }
+assert.deepEqual(defaultOpenSections('candidates'), ['Cards', 'Position & size']); // the carousel switch first
+assert.deepEqual(defaultOpenSections('card'), ['This card', 'Cards', 'Position & size']);
 assert.deepEqual(defaultOpenSections('board'), []); // the nothing-selected panel starts folded
 
 assert.equal(isSectionOpen('Fill', 'text', {}), true);

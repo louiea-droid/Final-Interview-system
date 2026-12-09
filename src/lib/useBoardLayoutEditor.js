@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { getDownloadURL, getMetadata, listAll, ref, uploadBytes } from 'firebase/storage';
+import { arrangedSlots } from './cardSlots';
 
 import { DEFAULT_LAYOUT, isVisible, saveDraftLayout } from './boardLayout';
 import { MAX_TEXT_SIZE, MIN_TEXT_SIZE, clampTextSize } from './textStyle';
@@ -73,6 +74,7 @@ const LIST_BY_KIND = {
   text: 'texts',
   shape: 'shapes',
   divider: 'dividers',
+  card: 'cards',
 };
 
 /* Kinds sized by `scale` × a base width: their node's layout size is pre-scale. */
@@ -108,6 +110,7 @@ function collectPositionedElements(layout) {
     ...layout.videos.map((item) => ({ kind: 'video', ...item })),
     ...layout.shapes.map((item) => ({ ...item, kind: 'shape' })),
     ...layout.dividers.map((item) => ({ kind: 'divider', ...item })),
+    ...layout.cards.map((item) => ({ kind: 'card', ...item })),
   ];
 }
 
@@ -432,6 +435,7 @@ export function useBoardLayoutEditor(
      doesn't drift (see resizeFromHandle). */
   function resizeLimits(kind, element, start, W, H) {
     if (kind === 'shape') return { minW: 0.004 * W, maxW: 2 * W, minH: 0.004 * H, maxH: 2 * H };
+    if (kind === 'card') return { minW: 0.03 * W, maxW: W, minH: 1, maxH: Infinity };
     if (kind === 'candidates' || kind === 'announcements') {
       return { minW: 0.08 * W, maxW: W, minH: 0.08 * H, maxH: H };
     }
@@ -454,6 +458,8 @@ export function useBoardLayoutEditor(
       case 'candidates':
       case 'announcements':
         return { width: (next.w / W) * 100, height: (next.h / H) * 100 };
+      case 'card':
+        return { width: (next.w / W) * 100 };
       case 'text':
         /*
          * A corner drag keeps proportions, scaling fontSize by next.w/start.w
@@ -499,7 +505,7 @@ export function useBoardLayoutEditor(
         rotation: element.rotation ?? 0,
       };
       const textSide = kind === 'text' && handle.y === 0;
-      const alwaysProportional = SCALED_KINDS[kind] || (kind === 'text' && !textSide);
+      const alwaysProportional = SCALED_KINDS[kind] || kind === 'card' || (kind === 'text' && !textSide);
       const limits = textSide
         ? { minW: 0.05 * W, maxW: W, minH: 1, maxH: Infinity }
         : resizeLimits(kind, element, start, W, H);
@@ -861,6 +867,26 @@ export function useBoardLayoutEditor(
     }));
 
     return id;
+  }
+
+  /* One more card slot, the size of the last one and just right of it. */
+  function addCard() {
+    const id = crypto.randomUUID();
+
+    commitFrom((current) => {
+      const last = current.cards.at(-1);
+      const card = last
+        ? { ...last, id, x: clampBoard(last.x + last.width + 1), groupId: undefined, name: undefined, pin: undefined, locked: false }
+        : { id, x: 50, y: 50, width: 16, rotation: 0, visible: true, locked: false };
+      return appendLayer({ ...current, cards: [...current.cards, card] }, 'card', id);
+    });
+
+    return id;
+  }
+
+  /* Lays the card slots out in a row or grid, or centres them (arrangedSlots). */
+  function arrangeCards(mode) {
+    commitFrom((current) => ({ ...current, cards: arrangedSlots(current.cards, mode, current.candidates) }));
   }
 
   /* Logo and photo size - a multiplier of their base width. */
@@ -1476,7 +1502,9 @@ export function useBoardLayoutEditor(
   function selectableElements() {
     return collectPositionedElements(latestLayoutRef.current)
       .filter((element) => isVisible(element) && !element.locked)
-      .map(asItem);
+      .map(asItem)
+      // only what the canvas draws: card slots and the scrolling box take turns
+      .filter((item) => nodeFor(item.kind, item.id));
   }
 
   return {
@@ -1502,6 +1530,8 @@ export function useBoardLayoutEditor(
     rotating,
     interacting,
     addDivider,
+    addCard,
+    arrangeCards,
     beginDividerResize,
     updateDivider: (id, patch) => updateElement('divider', id, patch),
     setPosition,

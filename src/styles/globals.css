@@ -5622,6 +5622,16 @@ a.vb-toolbar-button {
   border-style: dashed;
 }
 
+/* A card slot hugs its card; one with nobody for it today is faded on the
+   canvas (the TV leaves it out). */
+.vb-card-slot > .vb-box-content {
+  display: block;
+}
+
+.vb-card-slot.is-empty > .vb-box-content {
+  opacity: 0.4;
+}
+
 /* What a box holds (the candidate cards, the announcement strip), wrapped
    so the element's opacity fades it without fading its resize handles. */
 .vb-box-content {
@@ -8859,4 +8869,22 @@ a.metric-card {
   color: var(--text);
   font-size: 13px;
   font-weight: 600;
+}
+
+/* Card slots' entrances (entranceStyle in cardSlots.js) - one-shot, staggered.
+   translate/scale compose with the slot's own centring transform. */
+@keyframes card-enter-fade {
+  from { opacity: 0; }
+}
+
+@keyframes card-enter-slide {
+  from { opacity: 0; translate: 0 30%; }
+}
+
+@keyframes card-enter-pop {
+  from { opacity: 0; scale: 0.6; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [style*="card-enter-"] { animation: none !important; }
 }

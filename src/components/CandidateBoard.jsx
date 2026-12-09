@@ -1,6 +1,7 @@
 import CandidatePhoto from "./CandidatePhoto";
 import { EMPTY_TEXT } from "../lib/boards";
 import { CARD_DEFAULTS, NAME_BAR_HEIGHT, boardPx } from "../lib/candidateCard";
+import { positionStyle } from "../lib/boardGeometry";
 
 /*
  * The candidate board's contents: an empty-state message, or the looping
@@ -43,17 +44,25 @@ function chunkIntoRows(list, size) {
    `look.cardWidth`% of its column, centred; the photo's height is a share
    of the card's width; the bar fills whatever height is left in its row, so
    every bar in a row lines up even when one name runs to two lines. */
-function CandidateCard({ candidate, look, detailField }) {
+export function CandidateCard({ candidate, look, detailField, barColors = null, more = 0 }) {
   return (
     <div
       className="flex flex-col justify-self-center overflow-hidden rounded-[3px] border border-[#c9a03c] bg-[#2e0505]"
-      style={{ width: `${look.cardWidth}%` }}
+      style={{ width: `${look.cardWidth}%`, ...(look.frameColor ? { borderColor: look.frameColor } : {}) }}
     >
       <div
         className="relative shrink-0 overflow-hidden bg-[radial-gradient(ellipse_70%_70%_at_50%_45%,#a51d1d_0%,#6d1010_45%,#2e0505_100%)]"
         style={{ aspectRatio: `100 / ${look.photoHeight}` }}
       >
-        {candidate.photo_url && (
+        {more > 0 && (
+          <span
+            className="absolute inset-0 grid place-items-center font-magneton text-[#f0d689]"
+            style={{ fontSize: boardPx(look.nameSize * 3) }}
+          >
+            +{more}
+          </span>
+        )}
+        {more === 0 && candidate.photo_url && (
           <CandidatePhoto
             url={candidate.photo_url}
             crop={candidate.photo_crop}
@@ -78,7 +87,10 @@ function CandidateCard({ candidate, look, detailField }) {
 
           bg-[linear-gradient(to_bottom,#f2d888_0%,#dbb14b_38%,#b0821c_74%,#8b6615_100%)]
         "
-        style={{ minHeight: boardPx(NAME_BAR_HEIGHT) }}
+        style={{
+          minHeight: boardPx(NAME_BAR_HEIGHT),
+          ...(barColors ? { background: barColors[0], color: barColors[1] } : {}),
+        }}
       >
         {/* Always the size that was set: a long name wraps onto balanced lines
             rather than shrinking. */}
@@ -93,12 +105,12 @@ function CandidateCard({ candidate, look, detailField }) {
             text-[#560606]
             [text-shadow:1px_1px_1px_rgba(63,39,10,.3)]
           "
-          style={{ fontSize: boardPx(look.nameSize), textWrap: "balance" }}
+          style={{ fontSize: boardPx(look.nameSize), textWrap: "balance", ...(barColors ? { color: "inherit", textShadow: "none" } : {}) }}
         >
-          {candidate.name}
+          {more > 0 ? "more starting today" : candidate.name}
         </span>
 
-        {candidate[detailField] && (
+        {more === 0 && candidate[detailField] && (
           <span
             className="
               line-clamp-2
@@ -110,7 +122,7 @@ function CandidateCard({ candidate, look, detailField }) {
               tracking-wider
               text-[#2e1604]/80
             "
-            style={{ fontSize: boardPx(look.courseSize), textWrap: "balance" }}
+            style={{ fontSize: boardPx(look.courseSize), textWrap: "balance", ...(barColors ? { color: "inherit", opacity: 0.85 } : {}) }}
             title={candidate[detailField]}
           >
             {candidate[detailField]}
@@ -122,6 +134,12 @@ function CandidateCard({ candidate, look, detailField }) {
   );
 }
 
+/* Where a card slot sits on the board (see defaultCardSlots): centred on
+   x/y, card.width% of the board wide, the card filling it. */
+export function cardSlotStyle(card) {
+  return { ...positionStyle(card), width: `${card.width}%` };
+}
+
 export default function CandidateBoard({
   candidates,
   perRow = 2,
@@ -129,6 +147,7 @@ export default function CandidateBoard({
   look = CARD_DEFAULTS,
   detailField = "course",
   emptyText = EMPTY_TEXT.candidates,
+  barColorsFor = null,
 }) {
   if (candidates.length === 0) {
     return (
@@ -178,6 +197,7 @@ export default function CandidateBoard({
                     candidate={candidate}
                     look={look}
                     detailField={detailField}
+                    barColors={barColorsFor?.(candidate) ?? null}
                   />
                 ))}
               </div>

@@ -13,6 +13,8 @@ export const SECTION_NAMES = [
   'Animation',
   'Position & size',
   'Carousel',
+  'Cards',
+  'This card',
   'Candidate cards',
   'Keyboard shortcuts',
 ];
@@ -20,6 +22,8 @@ export const SECTION_NAMES = [
 const DEFAULT_OPEN = {
   text: ['Font', 'Fill'],
   shape: ['Fill', 'Position & size'],
+  candidates: ['Cards', 'Position & size'],
+  card: ['This card', 'Cards', 'Position & size'],
   board: [],
 };
 

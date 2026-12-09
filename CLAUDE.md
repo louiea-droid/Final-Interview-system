@@ -654,3 +654,21 @@ Spec `docs/superpowers/specs/2026-12-07-hired-interns-welcome-board-design.md`, 
   stops on the photo (`holdIndex` on PhotoCarousel, editor only) and mirrors the unsaved values live
   (`onDraftChange` → `photoDraft`). Save keeps them and the carousel carries on from that photo; Cancel restores.
   Checked in the browser: identical translate/scale/fit values in the preview and on the canvas.
+
+## Session of 2026-12-09: Welcome board card slots (built, uncommitted)
+- **Carousel is a switch:** `layout.candidates.scroll` ("Scroll cards (carousel)" in the box/card panel's Cards
+  section). Unset = board default via `scrollsCards(box, board)` in candidateCard.js: Welcome off, Candidate on.
+- **Card slots** = new list kind `card` (`layout.cards`, LIST_BY_KIND `cards`): `{ id, x, y, width, rotation, opacity,
+  visible, locked, groupId?, name? }`, width % of the board, height follows. A layout without `cards` gets 3 from
+  `defaultCardSlots(box)`. Slot n (among visible slots) shows the nth person (`fillSlots` in CandidateBoard.jsx);
+  empty slots are faded on the canvas, left off the TV; with nobody today the first slot shows the empty message.
+- Box and slots take turns: `layerInfo`/canvas return null for whichever mode is off; `selectableElements` only
+  returns elements drawn on the canvas. Cards reuse the box panel (`boxDrawn` hides box-only sections).
+- Since unset = off on Welcome, the live Welcome TV switched to slots without a publish.
+- Not verified: a real save/publish (throwaway account).
+- **Slot extras (same day):** `src/lib/cardSlots.js` (test `cardSlots.test.js`): `assignSlots` (order
+  'default'|'department', per-slot `pin` = candidate id, `showMore` "+N more" on the last unpinned slot, `recentre`
+  TV-only), `arrangedSlots` (row / grid / centre, editor "Arrange slots"), `normalizeSlotLook` / `slotLook` (per-slot
+  `look`: card sizes + `frameColor`), `entranceStyle` (`card-enter-*` keyframes in globals.css). Box options on
+  `layout.candidates`: `cardOrder`, `showMore`, `recentre`, `departmentColors` (bar uses the Settings department
+  colours, both modes, Welcome only in the UI), `entrance`. Not verified on the TV: entrance and recentre (needs a real save).

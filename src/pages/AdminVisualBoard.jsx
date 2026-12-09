@@ -51,6 +51,7 @@ import {
   Ungroup,
   UploadCloud,
   UsersRound,
+  SquareUser,
   Zap,
   Video,
   X,
@@ -92,7 +93,7 @@ import {
 } from '../lib/textStyle';
 import { SHAPE_KINDS, isCarousel, isFrame, isZigzag, mediaStrokeCss, resolveShapeStyle, shapeLabel } from '../lib/shapeStyle';
 import { normalizeOpacity, withOpacity } from '../lib/opacity';
-import { CARD_DEFAULTS, normalizeCardSettings } from '../lib/candidateCard';
+import { CARD_DEFAULTS, normalizeCardSettings, scrollsCards } from '../lib/candidateCard';
 import { LOGO_BASE_WIDTH, PHOTO_BASE_WIDTH, positionStyle, scaledPositionStyle } from '../lib/boardGeometry';
 import { ANIMATION_DIRECTIONS, ANIMATION_TYPES, CAROUSEL_ANIMATION, resolveAnimationCss } from '../lib/animationStyle';
 import FillEditor from '../components/FillEditor';
@@ -103,7 +104,10 @@ import VideoAdjuster from '../components/VideoAdjuster';
 import TextContent from '../components/TextContent';
 import NumberField from '../components/NumberField';
 import BorderControls from '../components/BorderControls';
-import CandidateBoard from '../components/CandidateBoard';
+import CandidateBoard, { CandidateCard, cardSlotStyle } from '../components/CandidateBoard';
+import { ENTRANCES, assignSlots, slotLook } from '../lib/cardSlots';
+import { useDepartments } from '../lib/departments';
+import { departmentColor } from '../lib/hiring';
 import AnnouncementBanner from '../components/AnnouncementBanner';
 import ZigzagRule from '../components/ZigzagRule';
 import { subscribeAnnouncements, subscribeCandidates } from '../lib/firebaseBackend';
@@ -169,6 +173,10 @@ const BOX_KINDS = {
     label: 'Announcements',
     hint: 'Drag it anywhere, or drag its corner to resize. What it shows comes from Announcements.',
   },
+  card: {
+    label: 'Card slot',
+    hint: 'Drag it anywhere, or drag a corner to resize. Slot 1 shows the first person, slot 2 the second, and so on; a slot with nobody for it today stays off the TV.',
+  },
 };
 
 /* The Welcome board's box shows hires instead of interviewees. */
@@ -185,7 +193,7 @@ const WELCOME_DEFAULT_LAYOUT = welcomeSeed(DEFAULT_LAYOUT);
    above that needs the stage's own scrollbar to see the rest of it. */
 /* Kinds a Layers row can delete - the logo and the two boxes are one of a
    kind, so they are hidden instead (Layers can show them again). */
-const DELETABLE_KINDS = new Set(['text', 'image', 'video', 'shape', 'divider']);
+const DELETABLE_KINDS = new Set(['text', 'image', 'video', 'shape', 'divider', 'card']);
 
 const MIN_ZOOM = 25;
 const MAX_ZOOM = 150;
@@ -492,6 +500,16 @@ function BoardEditor({ board }) {
     () => (board === 'welcome' && candidates.length === 0 ? welcomeSamples(rawCandidates) : null),
     [board, candidates, rawCandidates]
   );
+  const cardsScroll = scrollsCards(layout.candidates, board);
+  // the editor draws slots where they really are, so no re-centring here
+  const cardSlots = assignSlots(layout.cards, sampleCards ?? candidates, {
+    order: layout.candidates.cardOrder,
+    showMore: layout.candidates.showMore,
+  });
+  const departments = useDepartments(rawCandidates);
+  const barColorsFor = layout.candidates.departmentColors
+    ? (person) => departmentColor(person.department, departments)
+    : null;
 
   useEffect(() => {
     return subscribeAnnouncements((rows) => {
@@ -1396,7 +1414,14 @@ function BoardEditor({ board }) {
     }
 
     if (entry.kind === 'candidates') {
+      if (!cardsScroll) return null;
       return { label: BOX_LABELS[board], Icon: UsersRound, element: layout.candidates };
+    }
+
+    if (entry.kind === 'card') {
+      const index = layout.cards.findIndex((item) => item.id === entry.id);
+      if (cardsScroll || index < 0) return null;
+      return { label: `Card ${index + 1}`, Icon: SquareUser, element: layout.cards[index] };
     }
 
     if (entry.kind === 'announcements') {
@@ -1478,9 +1503,50 @@ function BoardEditor({ board }) {
       );
     }
 
+    if (entry.kind === 'card') {
+      const slot = cardSlots.find(({ card }) => card.id === entry.id);
+      if (!slot || cardsScroll) return null;
+      const { card, person, more } = slot;
+      const selectedOnCanvas = isSelected('card', card.id);
+
+      return (
+        <div
+          key={card.id}
+          className={`vb-box vb-card-slot ${selectedOnCanvas ? 'selected' : ''} ${
+            isMultiSelected('card', card.id) ? 'multi-selected' : ''
+          } ${person || more ? '' : 'is-empty'}`}
+          style={cardSlotStyle(card)}
+          data-vb-kind="card"
+          data-vb-id={card.id}
+          title={person || more ? undefined : 'Nobody for this slot today - it stays off the TV'}
+          onPointerDown={handlePointerDown('card', card.id)}
+          onContextMenu={handleContextMenu('card', card.id)}
+        >
+          <div className="vb-box-content" style={withOpacity({}, card)}>
+            <CandidateCard
+              candidate={person ?? { name: 'Empty slot' }}
+              more={more}
+              look={slotLook(layout.candidates, card)}
+              detailField={DETAIL_FIELD[board]}
+              barColors={person ? barColorsFor?.(person) ?? null : null}
+            />
+          </div>
+
+          {selectedOnCanvas && !card.locked && (
+            <SelectionHandles
+              handles={CORNER_HANDLES}
+              rotation={card.rotation ?? 0}
+              onResize={(h) => editor.beginHandleResize('card', card.id, h)}
+              onRotate={editor.beginRotate('card', card.id)}
+            />
+          )}
+        </div>
+      );
+    }
+
     if (entry.kind === 'candidates') {
       const box = layout.candidates;
-      if (!isVisible(box)) return null;
+      if (!isVisible(box) || !cardsScroll) return null;
 
       const selectedOnCanvas = isSelected('candidates');
 
@@ -1505,6 +1571,7 @@ function BoardEditor({ board }) {
               perRow={box.perRow ?? 2}
               secondsPerCard={box.secondsPerCard ?? 4}
               look={normalizeCardSettings(box)}
+              barColorsFor={barColorsFor}
             />
           </div>
           {sampleCards && (
@@ -2708,7 +2775,20 @@ function BoardEditor({ board }) {
               </div>
             ) : boxKinds[selected.kind] ? (
               (() => {
-                const box = layout[selected.kind];
+                const box = selected.kind === 'card' ? findElement(layout, 'card', selected.id) : layout[selected.kind];
+                if (!box) return null;
+                // with card slots on, the box itself isn't drawn: only its card settings matter
+                const boxDrawn = selected.kind !== 'candidates' || cardsScroll;
+                const cardSettings = selected.kind === 'candidates' || selected.kind === 'card';
+
+                /* The carousel switch. The selection follows what's drawn: the box when it
+                   scrolls, the first card slot when it doesn't. */
+                const setScroll = (scroll) => {
+                  editor.updateElement('candidates', null, { scroll });
+                  const firstCard = layout.cards.find(isVisible);
+                  if (scroll) select('candidates');
+                  else if (firstCard) select('card', firstCard.id);
+                };
 
                 return (
                   <>
@@ -2719,6 +2799,192 @@ function BoardEditor({ board }) {
                       {boxKinds[selected.kind].hint}
                     </p>
 
+                    {cardSettings && (
+                      <PropertySection {...sectionProps('Cards')}>
+                        <label className="settings-option">
+                          <span className="settings-option-label">Scroll cards (carousel)</span>
+                          <input
+                            type="checkbox"
+                            checked={cardsScroll}
+                            onChange={(event) => setScroll(event.target.checked)}
+                          />
+                        </label>
+                        <p className="vb-properties-hint">
+                          {cardsScroll
+                            ? 'Every card scrolls inside the box. Turn this off to place each card yourself.'
+                            : `${layout.cards.filter(isVisible).length} card slots, each placed where you put it. ` +
+                              "If more people than slots are listed, the extra ones don't show."}
+                        </p>
+                        {!cardsScroll && (
+                          <button
+                            type="button"
+                            className="secondary-button"
+                            onClick={() => select('card', editor.addCard())}
+                          >
+                            <Plus size={13} />
+                            Add card slot
+                          </button>
+                        )}
+
+                        {!cardsScroll && (
+                          <>
+                            <label className="form-label">Arrange slots</label>
+                            <div className="vb-segment vb-border-style">
+                              {[['row', 'Row'], ['grid', 'Grid'], ['centre', 'Centre']].map(([mode, label]) => (
+                                <button
+                                  key={mode}
+                                  type="button"
+                                  className="vb-segment-button"
+                                  title={
+                                    mode === 'centre'
+                                      ? 'Move the slots so they sit centred left to right'
+                                      : `Lay every unlocked slot out in a ${label.toLowerCase()}`
+                                  }
+                                  onClick={() => editor.arrangeCards(mode)}
+                                >
+                                  {label}
+                                </button>
+                              ))}
+                            </div>
+
+                            <label className="form-label" htmlFor="vb-card-order">Who goes where</label>
+                            <select
+                              id="vb-card-order"
+                              className="form-select"
+                              value={layout.candidates.cardOrder}
+                              onChange={(event) => editor.updateElement('candidates', null, { cardOrder: event.target.value })}
+                            >
+                              <option value="default">{board === 'welcome' ? 'A to Z by name' : 'Board order'}</option>
+                              <option value="department">By department</option>
+                            </select>
+
+                            <label className="settings-option">
+                              <span className="settings-option-label">Last slot says "+N more" when there are more people</span>
+                              <input
+                                type="checkbox"
+                                checked={layout.candidates.showMore}
+                                onChange={(event) => editor.updateElement('candidates', null, { showMore: event.target.checked })}
+                              />
+                            </label>
+
+                            <label className="settings-option">
+                              <span className="settings-option-label">Centre the cards on the TV when some slots are empty</span>
+                              <input
+                                type="checkbox"
+                                checked={layout.candidates.recentre}
+                                onChange={(event) => editor.updateElement('candidates', null, { recentre: event.target.checked })}
+                              />
+                            </label>
+
+                            <label className="form-label" htmlFor="vb-card-entrance">Entrance</label>
+                            <select
+                              id="vb-card-entrance"
+                              className="form-select"
+                              value={layout.candidates.entrance}
+                              onChange={(event) => editor.updateElement('candidates', null, { entrance: event.target.value })}
+                            >
+                              {Object.entries(ENTRANCES).map(([value, label]) => (
+                                <option key={value} value={value}>{label}</option>
+                              ))}
+                            </select>
+                            <p className="vb-properties-hint">
+                              The TV plays it once, card after card, when the board loads or someone new appears.
+                            </p>
+                          </>
+                        )}
+
+                        {board === 'welcome' && (
+                          <label className="settings-option">
+                            <span className="settings-option-label">Colour the name bar by department</span>
+                            <input
+                              type="checkbox"
+                              checked={layout.candidates.departmentColors}
+                              onChange={(event) =>
+                                editor.updateElement('candidates', null, { departmentColors: event.target.checked })
+                              }
+                            />
+                          </label>
+                        )}
+                      </PropertySection>
+                    )}
+
+                    {selected.kind === 'card' && (
+                      <PropertySection {...sectionProps('This card')}>
+                        <label className="form-label" htmlFor="vb-card-pin">Shows</label>
+                        <select
+                          id="vb-card-pin"
+                          className="form-select"
+                          value={box.pin ?? ''}
+                          onChange={(event) => {
+                            const person = candidates.find((p) => String(p.id) === event.target.value);
+                            editor.updateElement('card', box.id, { pin: person ? person.id : undefined });
+                          }}
+                        >
+                          <option value="">Next person in order</option>
+                          {box.pin != null && !candidates.some((p) => p.id === box.pin) && (
+                            <option value={box.pin}>Pinned person (not listed today)</option>
+                          )}
+                          {candidates.map((p) => (
+                            <option key={p.id} value={p.id}>{p.name}</option>
+                          ))}
+                        </select>
+                        <p className="vb-properties-hint">
+                          {candidates.length
+                            ? 'Pin someone to keep them in this slot. Everyone else fills the other slots.'
+                            : 'Nobody is listed today, so there is no one to pin yet.'}
+                        </p>
+
+                        <label className="settings-option">
+                          <span className="settings-option-label">Own look for this card</span>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(box.look)}
+                            onChange={(event) =>
+                              editor.updateElement('card', box.id, {
+                                look: event.target.checked ? { frameColor: '#c9a03c' } : undefined,
+                              })
+                            }
+                          />
+                        </label>
+
+                        {box.look && (
+                          <div className="form-group vb-card-look">
+                            <label className="vb-card-look-row">
+                              <span>Frame colour</span>
+                              <input
+                                type="color"
+                                className="vb-color-input"
+                                value={box.look.frameColor ?? '#c9a03c'}
+                                onChange={(event) =>
+                                  editor.updateElement('card', box.id, { look: { ...box.look, frameColor: event.target.value } })
+                                }
+                              />
+                            </label>
+                            {CARD_LOOK_FIELDS.filter(({ key }) => key !== 'cardWidth').map(({ key, label, min, max, unit }) => (
+                              <label key={key} className="vb-card-look-row">
+                                <span>{label}</span>
+                                <NumberField
+                                  className="form-input"
+                                  min={min}
+                                  max={max}
+                                  step="1"
+                                  decimals={0}
+                                  value={slotLook(layout.candidates, box)[key]}
+                                  onCommit={(next) =>
+                                    editor.updateElement('card', box.id, {
+                                      look: { ...box.look, [key]: Math.min(max, Math.max(min, Math.round(next))) },
+                                    })
+                                  }
+                                />
+                                <span className="vb-card-look-unit">{unit}</span>
+                              </label>
+                            ))}
+                          </div>
+                        )}
+                      </PropertySection>
+                    )}
+
+                    {boxDrawn && (
                     <PropertySection {...sectionProps('Position & size')}>
                       <div className="vb-field-row">
                         <label htmlFor="vb-box-x">
@@ -2732,7 +2998,7 @@ function BoardEditor({ board }) {
                             step="0.5"
                             value={Number(box.x.toFixed(1))}
                             onChange={(event) =>
-                              editor.updateElement(selected.kind, null, {
+                              editor.updateElement(selected.kind, selected.id ?? null, {
                                 x: Number(event.target.value),
                               })
                             }
@@ -2749,7 +3015,7 @@ function BoardEditor({ board }) {
                             step="0.5"
                             value={Number(box.y.toFixed(1))}
                             onChange={(event) =>
-                              editor.updateElement(selected.kind, null, {
+                              editor.updateElement(selected.kind, selected.id ?? null, {
                                 y: Number(event.target.value),
                               })
                             }
@@ -2770,7 +3036,7 @@ function BoardEditor({ board }) {
                               step="0.5"
                               value={Number(box.width.toFixed(1))}
                               onChange={(event) =>
-                                editor.updateElement(selected.kind, null, {
+                                editor.updateElement(selected.kind, selected.id ?? null, {
                                   width: Number(event.target.value),
                                 })
                               }
@@ -2790,7 +3056,7 @@ function BoardEditor({ board }) {
                               step="0.5"
                               value={Number(box.height.toFixed(1))}
                               onChange={(event) =>
-                                editor.updateElement(selected.kind, null, {
+                                editor.updateElement(selected.kind, selected.id ?? null, {
                                   height: Number(event.target.value),
                                 })
                               }
@@ -2799,8 +3065,9 @@ function BoardEditor({ board }) {
                         )}
                       </div>
                     </PropertySection>
+                    )}
 
-                    {(box.secondsPerCard !== undefined || box.perRow !== undefined) && (
+                    {cardsScroll && (box.secondsPerCard !== undefined || box.perRow !== undefined) && (
                       <PropertySection {...sectionProps('Carousel')}>
                         {box.secondsPerCard !== undefined && (
                           <div className="vb-field-row">
@@ -2815,7 +3082,7 @@ function BoardEditor({ board }) {
                                 step="0.5"
                                 value={box.secondsPerCard}
                                 onChange={(event) =>
-                                  editor.updateElement(selected.kind, null, {
+                                  editor.updateElement(selected.kind, selected.id ?? null, {
                                     secondsPerCard: Number(event.target.value),
                                   })
                                 }
@@ -2834,7 +3101,7 @@ function BoardEditor({ board }) {
                             value={box.secondsPerCard}
                             aria-label="Carousel speed"
                             onChange={(event) =>
-                              editor.updateElement(selected.kind, null, {
+                              editor.updateElement(selected.kind, selected.id ?? null, {
                                 secondsPerCard: Number(event.target.value),
                               })
                             }
@@ -2854,7 +3121,7 @@ function BoardEditor({ board }) {
                                 step="1"
                                 value={box.perRow}
                                 onChange={(event) =>
-                                  editor.updateElement(selected.kind, null, {
+                                  editor.updateElement(selected.kind, selected.id ?? null, {
                                     perRow: Number(event.target.value),
                                   })
                                 }
@@ -2873,7 +3140,7 @@ function BoardEditor({ board }) {
                             value={box.perRow}
                             aria-label="Candidates per row"
                             onChange={(event) =>
-                              editor.updateElement(selected.kind, null, {
+                              editor.updateElement(selected.kind, selected.id ?? null, {
                                 perRow: Number(event.target.value),
                               })
                             }
@@ -2882,10 +3149,10 @@ function BoardEditor({ board }) {
                       </PropertySection>
                     )}
 
-                    {selected.kind === 'candidates' && (
+                    {cardSettings && (
                       <PropertySection {...sectionProps('Candidate cards')}>
-                        {selected.kind === 'candidates' && (() => {
-                          const look = normalizeCardSettings(box);
+                        {(() => {
+                          const look = normalizeCardSettings(layout.candidates);
                           return (
                             <div className="form-group vb-card-look">
                               <label className="form-label">Candidate cards</label>
@@ -2922,13 +3189,16 @@ function BoardEditor({ board }) {
                       </PropertySection>
                     )}
 
+                    {boxDrawn && (
                     <PropertySection {...sectionProps('Border & effects')}>
                       <OpacityField
                         element={box}
-                        onChange={(opacity) => editor.updateElement(selected.kind, null, { opacity })}
+                        onChange={(opacity) => editor.updateElement(selected.kind, selected.id ?? null, { opacity })}
                       />
                     </PropertySection>
+                    )}
 
+                    {boxDrawn && (
                     <div className="vb-element-actions">
                       <button
                         type="button"
@@ -2940,6 +3210,7 @@ function BoardEditor({ board }) {
                         Remove from board
                       </button>
                     </div>
+                    )}
                   </>
                 );
               })()

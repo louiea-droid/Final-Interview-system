@@ -43,3 +43,25 @@ export function normalizeCardSettings(source) {
 export function boardPx(px) {
   return `${+(px / 10.8).toFixed(4)}cqh`;
 }
+
+/*
+ * Card slots: when the box doesn't scroll, each card is its own element,
+ * placed anywhere on the board. Slot n shows the nth person in the board's
+ * order; a slot with nobody for it today is left off the TV.
+ *
+ * `scroll` unset means the board's default: the Candidate board scrolls,
+ * the Welcome board doesn't.
+ */
+export const scrollsCards = (box, board) => box.scroll ?? board !== 'welcome';
+
+/** `count` slots across the middle of `box`, where its own grid would put them. */
+export function defaultCardSlots(box, count = 3) {
+  const column = box.width / count;
+  const width = (column * normalizeCardSettings(box).cardWidth) / 100;
+  return Array.from({ length: count }, (_, i) => ({
+    id: `card-${i + 1}`,
+    x: +(box.x - box.width / 2 + column * (i + 0.5)).toFixed(2),
+    y: box.y,
+    width: +(width * 0.9).toFixed(2),
+  }));
+}
