@@ -141,3 +141,22 @@ assert.equal(hasTransparency({ data: new Uint8ClampedArray([1, 2, 3, 255, 4, 5, 
 }
 
 console.log('photoReview: all checks passed');
+
+{
+  const { isCutOut, markCutOut } = await import('./photoReview.js');
+  const image = (alphas) => ({ data: Uint8ClampedArray.from(alphas.flatMap((a) => [0, 0, 0, a])) });
+  const opaque = Array(100).fill(255);
+  assert.equal(isCutOut(image(opaque)), false);
+  // 4 clear corners of 100 pixels: not a cut-out
+  assert.equal(isCutOut(image([0, 0, 0, 0, ...opaque.slice(4)])), false);
+  // 30% clear: a cut-out
+  assert.equal(isCutOut(image([...Array(30).fill(0), ...opaque.slice(30)])), true);
+  // half-see-through edge pixels (alpha 200) aren't "clear"
+  assert.equal(isCutOut(image(Array(100).fill(200))), false);
+
+  const marked = markCutOut({ ...attachPhoto(fresh, 'file'), photo_status: 'pending' });
+  assert.equal(marked.photo_status, 'ready');
+  assert.equal(marked.photo_edits.keepOriginal, true);
+  assert.equal(needsReview(marked), true);
+  console.log('photoReview cut-out checks passed');
+}

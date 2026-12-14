@@ -1,18 +1,24 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   CalendarDays,
   GripVertical,
   Inbox,
+  List,
   Pencil,
   Plus,
   Search,
   Trash2,
   UserRound,
   WandSparkles,
+  X,
 } from 'lucide-react';
 
 // local stand-in for the backend; same query API, no network
-import { firebaseClient } from '../lib/firebaseBackend';
+import { firebaseClient, restoreRows } from '../lib/firebaseBackend';
+import { countByDate, statusTargets } from '../lib/bulkActions';
+import InterviewCalendar from '../components/InterviewCalendar';
+import SkeletonRows from '../components/SkeletonRows';
 import { isShownOnBoard } from '../lib/candidateVisibility';
 import { bySortOrder, reorderGroup } from '../lib/candidateOrder';
 import { getStatusPillClass } from '../lib/candidateStatus';
@@ -28,7 +34,7 @@ import {
   subscribeSubmissions,
 } from '../lib/firebase/uploads';
 import UploadsInbox from '../components/UploadsInbox';
-import { applyReviewResult, attachPhoto, canSave, changeCrop, changeEdits, needsReview, reviewCount } from '../lib/photoReview';
+import { applyReviewResult, attachPhoto, canSave, changeCrop, changeEdits, isCutOut, markCutOut, needsReview, reviewCount } from '../lib/photoReview';
 import PhotoReviewDialog from '../components/PhotoReviewDialog';
 import { photoQueue } from '../lib/backgroundRemover';
 import TablePagination from '../components/TablePagination';
@@ -67,7 +73,6 @@ export default function CandidatesPage() {
   const [editingDate, setEditingDate] = useState(null);
   const [editForms, setEditForms] = useState([]);
   const [savingEdit, setSavingEdit] = useState(false);
-  const [candidateToDelete, setCandidateToDelete] = useState(null);
   const [hireTarget, setHireTarget] = useState(null);
   const departments = useDepartments(candidates);
   const [viewingCandidate, setViewingCandidate] = useState(null);
@@ -100,6 +105,21 @@ export default function CandidatesPage() {
   useEffect(() => {
     loadCandidates();
   }, []);
+
+  /* the Ctrl+K palette links here with ?q=<name> (find a candidate) or ?add=1 (open the Add form) */
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    const q = searchParams.get('q');
+    const add = searchParams.get('add');
+    if (q === null && !add) return;
+    if (q !== null) {
+      setSearchTerm(q);
+      setSelectedDate('all');
+      setView('list');
+    }
+    if (add) openAddModal();
+    setSearchParams({}, { replace: true });
+  }, [searchParams]);
 
   /* photos sent through the public upload link, waiting in the inbox */
   const [submissions, setSubmissions] = useState([]);
@@ -407,52 +427,118 @@ export default function CandidatesPage() {
     );
   }
 
-  async function removeCandidate(id) {
-    const { error } = await firebaseClient
-      .from('candidates')
-      .delete()
-      .eq('id', id);
+  /*
+   * Deletes straight away - no "are you sure" - and offers Undo, which writes
+   * the same rows back under their own ids. Photos stay in Storage either way.
+   */
+  async function deleteCandidates(rows) {
+    if (!rows.length) return;
+    const ids = rows.map((row) => row.id);
 
+    const { error } = await firebaseClient.from('candidates').delete().in('id', ids);
     if (error) {
       showToast.error(error.message);
       return;
     }
 
-    setCandidates((current) =>
-      current.filter((candidate) => candidate.id !== id)
-    );
-    // Drop any pending inline edit for this candidate too, so a
-    // stale id doesn't get sent along on the next Save Changes.
-    setEditForms((current) =>
-      current.filter((candidate) => candidate.id !== id)
-    );
-    setCandidateToDelete(null);
+    const gone = new Set(ids);
+    setCandidates((current) => current.filter((candidate) => !gone.has(candidate.id)));
+    // a pending inline edit for a deleted row would send a stale id on Save Changes
+    setEditForms((current) => current.filter((candidate) => !gone.has(candidate.id)));
+
+    showToast.info(rows.length === 1 ? `${rows[0].name} deleted.` : `${rows.length} candidates deleted.`, {
+      duration: 8000,
+      action: {
+        label: 'Undo',
+        onClick: async () => {
+          const { error: restoreError } = await restoreRows('candidates', rows);
+          if (restoreError) {
+            showToast.error(`Couldn't undo: ${restoreError.message}`);
+            return;
+          }
+          setCandidates((current) => [...current.filter((c) => !gone.has(c.id)), ...rows]);
+        },
+      },
+    });
   }
 
-  async function toggleGroupVisibility(
-    groupCandidates,
-    nextValue
-  ) {
-    const ids = groupCandidates.map((candidate) => candidate.id);
+  /* One write for many rows; the list follows without a reload. */
+  async function updateCandidates(ids, values) {
+    if (!ids.length) return true;
 
-    const { error } = await firebaseClient
-      .from('candidates')
-      .update({ show_in_visual: nextValue })
-      .in('id', ids);
-
+    const { error } = await firebaseClient.from('candidates').update(values).in('id', ids);
     if (error) {
       showToast.error(error.message);
-      return;
+      return false;
     }
 
     setCandidates((current) =>
-      current.map((candidate) =>
-        ids.includes(candidate.id)
-          ? { ...candidate, show_in_visual: nextValue }
-          : candidate
-      )
+      current.map((candidate) => (ids.includes(candidate.id) ? { ...candidate, ...values } : candidate))
+    );
+    return true;
+  }
+
+  function toggleGroupVisibility(groupCandidates, nextValue) {
+    return updateCandidates(groupCandidates.map((candidate) => candidate.id), { show_in_visual: nextValue });
+  }
+
+  /* ---- bulk selection ---- */
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const selectedRows = candidates.filter((candidate) => selectedIds.has(candidate.id));
+
+  // rows that vanish (deleted, or gone after a reload) drop out of the selection
+  useEffect(() => {
+    setSelectedIds((current) => {
+      const alive = new Set(candidates.map((candidate) => candidate.id));
+      const next = new Set([...current].filter((id) => alive.has(id)));
+      return next.size === current.size ? current : next;
+    });
+  }, [candidates]);
+
+  function setSelected(ids, on) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+      return next;
+    });
+  }
+
+  async function bulkStatus(status) {
+    const { ids, skippedHired } = statusTargets(selectedRows, status);
+    if (!ids.length) {
+      showToast.info(
+        skippedHired === selectedRows.length
+          ? 'Nothing to change: hired people keep their Hired status.'
+          : `Everyone selected is already ${status} (or hired).`
+      );
+      return;
+    }
+    if (!(await updateCandidates(ids, { status }))) return;
+    showToast.success(
+      `${ids.length} set to ${status}.` +
+        (skippedHired ? ` ${skippedHired} hired ${skippedHired === 1 ? 'person was' : 'people were'} left as Hired.` : '')
     );
   }
+
+  async function bulkMove(date) {
+    if (!date) return;
+    if (await updateCandidates(selectedRows.map((row) => row.id), { interview_date: date })) {
+      showToast.success(`${selectedRows.length} moved to ${formatInterviewDate(date)}.`);
+    }
+  }
+
+  /* ---- list / calendar ---- */
+  const [view, setView] = useState('list');
+  const calendarCounts = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    return countByDate(term ? candidates.filter((c) => c.name.toLowerCase().includes(term)) : candidates);
+  }, [candidates, searchTerm]);
+
+  // a selection only covers rows on screen: searching, filtering, paging or switching view drops it,
+  // so the bar can never act on rows the user can no longer see
+  useEffect(() => {
+    setSelectedIds((current) => (current.size ? new Set() : current));
+  }, [searchTerm, selectedDate, page, view]);
 
   function openAddModal() {
     setAddForms([createEmptyAddForm()]);
@@ -540,6 +626,17 @@ export default function CandidatesPage() {
    * key, and only if the card still holds the same photo - so a candidate
    * removed, or a photo replaced, mid-removal never gets a stale cut-out.
    */
+  /* the forms as last rendered, and whether the page is still open - read by runRemovals' async steps */
+  const latestEntries = useRef({});
+  latestEntries.current = { add: addForms, edit: editForms };
+  const pageAlive = useRef(true);
+  useEffect(() => {
+    pageAlive.current = true;
+    return () => {
+      pageAlive.current = false;
+    };
+  }, []);
+
   function runRemovals(kind, entries, setEntries, keyOf) {
     for (const entry of entries) {
       if (!entry.photo_original || entry.no_photo) continue;
@@ -555,13 +652,26 @@ export default function CandidatesPage() {
       // (e.g. with Keep original) keeps it, and just gains the cut-out
       const settle = (status) => (item) => (item.photo_status === 'processing' ? { photo_status: status } : {});
 
+      // a retry after a failure means "remove it", so only a first run checks for a ready-made cut-out
+      const firstRun = entry.photo_status === 'pending';
       update(() => ({ photo_status: 'processing' }));
-      photoQueue.enqueue(`${kind}:${key}`, file).then(
-        (blob) => update((item) => ({ photo_cutout: blob, ...settle('ready')(item) })),
-        (error) => {
-          if (error?.name !== 'CancelledError') update(settle('failed'));
+      (firstRun ? looksCutOut(file) : Promise.resolve(false)).then((cutOut) => {
+        // while the check ran the photo may have been replaced, its form closed, or the page
+        // left - queueing it then would cancel the new photo's removal or waste ~10 s
+        const now = latestEntries.current[kind]?.find((item) => keyOf(item) === key);
+        const waiting = ['pending', 'failed', 'processing'].includes(now?.photo_status);
+        if (!pageAlive.current || now?.photo_original !== file || !waiting) return;
+        if (cutOut) {
+          update((item) => (item.photo_status === 'processing' ? markCutOut(item) : {}));
+          return;
         }
-      );
+        photoQueue.enqueue(`${kind}:${key}`, file).then(
+          (blob) => update((item) => ({ photo_cutout: blob, ...settle('ready')(item) })),
+          (error) => {
+            if (error?.name !== 'CancelledError') update(settle('failed'));
+          }
+        );
+      });
     }
   }
 
@@ -738,9 +848,13 @@ export default function CandidatesPage() {
         )}
 
         <section className="candidate-filter-bar">
-          <div className="candidate-filter-title">
-            <CalendarDays size={15} />
-            <span>View candidates by interview date</span>
+          <div className="candidate-view-switch" role="group" aria-label="View">
+            <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>
+              <List size={14} /> List
+            </button>
+            <button type="button" aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}>
+              <CalendarDays size={14} /> Calendar
+            </button>
           </div>
           <select
             className="candidate-date-filter"
@@ -769,11 +883,17 @@ export default function CandidatesPage() {
           </div>
         </section>
 
-        {loading ? (
-          <div
-            className="candidate-list-state"
-            style={{ '--rows-per-page': pageSize }}
-          >Loading candidates...</div>
+        {view === 'calendar' ? (
+          <InterviewCalendar
+            counts={calendarCounts}
+            initialDate={selectedDate === 'all' || selectedDate === 'unscheduled' ? null : selectedDate}
+            onPickDate={(date) => {
+              setSelectedDate(date);
+              setView('list');
+            }}
+          />
+        ) : loading ? (
+          <SkeletonRows count={Math.min(pageSize, 8)} label="Loading candidates" />
         ) : groupedCandidates.length ? (
           <div
             className="candidate-date-groups"
@@ -786,10 +906,23 @@ export default function CandidatesPage() {
               const allShownOnBoard = dateCandidates.every((candidate) =>
                 isShownOnBoard(candidate)
               );
+              const groupIds = dateCandidates.map((candidate) => candidate.id);
+              const pickedInGroup = groupIds.filter((id) => selectedIds.has(id)).length;
 
               return (
               <section className="candidate-date-group" key={date}>
                 <div className="candidate-date-heading">
+                  <div className="candidate-date-title">
+                    <input
+                      type="checkbox"
+                      className="row-check"
+                      checked={pickedInGroup === groupIds.length}
+                      ref={(box) => {
+                        if (box) box.indeterminate = pickedInGroup > 0 && pickedInGroup < groupIds.length;
+                      }}
+                      onChange={(event) => setSelected(groupIds, event.target.checked)}
+                      aria-label={`Select everyone on ${formatInterviewGroup(date)}`}
+                    />
                   <div>
                     <h2>
                       {formatInterviewGroup(date)}
@@ -798,6 +931,7 @@ export default function CandidatesPage() {
                       {dateCandidates.length}{' '}
                       {dateCandidates.length === 1 ? 'candidate' : 'candidates'}
                     </span>
+                  </div>
                   </div>
 
                   <div className="date-heading-actions">
@@ -835,7 +969,7 @@ export default function CandidatesPage() {
                 <div className="candidate-directory">
                   {dateCandidates.map((candidate) => (
                     <article
-                      className={`candidate-directory-row${draggingId === candidate.id ? ' dragging-row' : ''}`}
+                      className={`candidate-directory-row${draggingId === candidate.id ? ' dragging-row' : ''}${selectedIds.has(candidate.id) ? ' is-selected' : ''}`}
                       key={candidate.id}
                       draggable
                       onDragStart={() => setDraggingId(candidate.id)}
@@ -850,6 +984,14 @@ export default function CandidatesPage() {
                         setDraggingId(null);
                       }}
                     >
+                      <input
+                        type="checkbox"
+                        className="row-check"
+                        checked={selectedIds.has(candidate.id)}
+                        onChange={(event) => setSelected([candidate.id], event.target.checked)}
+                        aria-label={`Select ${candidate.name}`}
+                      />
+
                       <span className="candidate-drag-handle" title="Drag to reorder" aria-hidden="true">
                         <GripVertical size={14} />
                       </span>
@@ -896,7 +1038,7 @@ export default function CandidatesPage() {
                         <button
                           type="button"
                           className="delete-button"
-                          onClick={() => setCandidateToDelete(candidate)}
+                          onClick={() => deleteCandidates([candidate])}
                           aria-label={`Remove ${candidate.name}`}
                         >
                           <Trash2 size={13} />
@@ -916,11 +1058,30 @@ export default function CandidatesPage() {
             className="candidate-list-state"
             style={{ '--rows-per-page': pageSize }}
           >
-            {searchTerm.trim() ? 'No candidates match your search.' : 'No candidates found for this date.'}
+            <div className="empty-state-action">
+              {searchTerm.trim() ? (
+                <>
+                  <p>Nobody matches “{searchTerm.trim()}”.</p>
+                  <button type="button" className="secondary-button" onClick={() => setSearchTerm('')}>Clear search</button>
+                </>
+              ) : selectedDate !== 'all' ? (
+                <>
+                  <p>No candidates on this date.</p>
+                  <button type="button" className="secondary-button" onClick={() => setSelectedDate('all')}>Show all dates</button>
+                </>
+              ) : (
+                <>
+                  <p>No candidates yet.</p>
+                  <button type="button" className="primary-button" onClick={openAddModal}>
+                    <Plus size={12} /> Add Candidate
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         )}
 
-        {!loading && (
+        {!loading && view === 'list' && (
           <TablePagination
             page={page}
             pageSize={pageSize}
@@ -933,6 +1094,50 @@ export default function CandidatesPage() {
           />
         )}
       </div>
+
+      {selectedRows.length > 0 && (
+        <div className="bulk-bar" role="toolbar" aria-label="Selected candidates">
+          <span className="bulk-bar-count">{selectedRows.length} selected</span>
+
+          <select
+            className="candidate-date-filter bulk-bar-status"
+            value=""
+            onChange={(event) => bulkStatus(event.target.value)}
+            aria-label="Set status of the selected candidates"
+          >
+            <option value="" disabled>Set status…</option>
+            {statuses.map((status) => (
+              <option key={status} value={status}>{status}</option>
+            ))}
+          </select>
+
+          <div className="bulk-bar-date">
+            <DateField value="" onChange={bulkMove} placeholder="Move to date…" />
+          </div>
+
+          <button type="button" className="secondary-button" onClick={() => updateCandidates(selectedRows.map((r) => r.id), { show_in_visual: true })}>
+            Show on board
+          </button>
+          <button type="button" className="secondary-button" onClick={() => updateCandidates(selectedRows.map((r) => r.id), { show_in_visual: false })}>
+            Hide from board
+          </button>
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={selectedRows.every(isHired)}
+            title={selectedRows.every(isHired) ? 'Everyone selected is already hired' : undefined}
+            onClick={() => setHireTarget(selectedRows.filter((row) => !isHired(row)))}
+          >
+            Mark as hired
+          </button>
+          <button type="button" className="confirm-delete-button bulk-bar-delete" onClick={() => deleteCandidates(selectedRows)}>
+            <Trash2 size={13} /> Delete
+          </button>
+          <button type="button" className="bulk-bar-clear" onClick={() => setSelectedIds(new Set())} aria-label="Clear selection">
+            <X size={15} />
+          </button>
+        </div>
+      )}
 
       {/*
        * The modals below are deliberately siblings of .candidates-page, not
@@ -949,6 +1154,8 @@ export default function CandidatesPage() {
             onDrop={(event) => event.preventDefault()}
             className="candidate-edit-popup group-edit-popup"
             onSubmit={saveEdit}
+            role="dialog"
+            aria-modal="true"
             aria-labelledby="records-edit-candidates-title"
           >
             <div className="modal-heading-row">
@@ -1147,47 +1354,15 @@ export default function CandidatesPage() {
 
       {hireTarget && (
         <HireDialog
-          candidate={hireTarget}
+          candidates={Array.isArray(hireTarget) ? hireTarget : [hireTarget]}
           suggestions={departments.map((d) => d.name)}
-          onSaved={(patch) =>
+          onSaved={(patches) =>
             setCandidates((current) =>
-              current.map((item) => (item.id === hireTarget.id ? { ...item, ...patch } : item))
+              current.map((item) => (patches.has(item.id) ? { ...item, ...patches.get(item.id) } : item))
             )
           }
           onClose={() => setHireTarget(null)}
         />
-      )}
-
-      {candidateToDelete && (
-        <div className="confirmation-overlay" role="presentation">
-          <div
-            className="confirmation-popup"
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="records-delete-confirmation-title"
-          >
-            <h2 id="records-delete-confirmation-title">
-              Are you sure you want to remove this candidate?
-            </h2>
-
-            <div className="confirmation-actions">
-              <button
-                type="button"
-                className="secondary-button"
-                onClick={() => setCandidateToDelete(null)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="confirm-delete-button"
-                onClick={() => removeCandidate(candidateToDelete.id)}
-              >
-                Yes
-              </button>
-            </div>
-          </div>
-        </div>
       )}
 
       {viewingCandidate && (
@@ -1213,6 +1388,8 @@ export default function CandidatesPage() {
             onDrop={(event) => event.preventDefault()}
             className="candidate-edit-popup group-edit-popup"
             onSubmit={addCandidates}
+            role="dialog"
+            aria-modal="true"
             aria-labelledby="records-add-candidate-title"
           >
             <div className="modal-heading-row">
@@ -1316,6 +1493,28 @@ export default function CandidatesPage() {
  * PNG, JPG or WEBP; it attaches straight away (no background removal here -
  * that happens in Edit photos).
  */
+/*
+ * Whether a photo is already a cut-out. Only PNG and WEBP can be see-through;
+ * a 256 px copy is plenty to count clear pixels. Any failure reads as "no",
+ * so the photo just gets the usual removal.
+ */
+async function looksCutOut(file) {
+  if (!/^image\/(png|webp)$/.test(file.type)) return false;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 256 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    return isCutOut(context.getImageData(0, 0, canvas.width, canvas.height));
+  } catch {
+    return false;
+  }
+}
+
 function PhotoDropBox({ inputId, disabled, fileName, onFile }) {
   /* 'over' while a file is dragged over the box, 'rejected' after a non-photo drop */
   const [dropState, setDropState] = useState(null);

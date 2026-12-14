@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #212121; --sidebar: #171717; --card: #2a2a2a; --raised: #303030; --field: #262626;
+    --red: #6f0c0b; --red-bright: #a21d1b; --red-ink: #e0453f; --bar: #c4413c; --text: #ececec; --soft: #c6c6c6; --muted: #a3a3a3;
+    --border: rgba(255,255,255,.13); --border-light: rgba(255,255,255,.07); --green: #6bc58e; --gold: #f4ca5d; --blue: #8dbaff;
+  }
+  body.light {
+    --bg: #f5efed; --sidebar: #fbf6f3; --card: #fffdfa; --raised: #fff; --field: #fff; --bar: #a8322e;
+    --text: #2a1d1d; --soft: #4a3a3a; --muted: #6b5a5a; --border: rgba(91,55,55,.22); --border-light: rgba(91,55,55,.13);
+    --green: #1f6b3f; --gold: #8a5d00; --blue: #1d4fa0; --red-ink: #a21d1b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.5 Inter, "Segoe UI", system-ui, sans-serif; }
+  h1, h2, h3 { font-family: Poppins, "Segoe UI", sans-serif; margin: 0; }
+  svg.i { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  .switcher { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 99; display: flex; gap: 6px; padding: 5px; background: #000; border: 1px solid #444; border-radius: 10px; }
+  .switcher a, .switcher button { color: #ddd; text-decoration: none; padding: 5px 12px; border-radius: 6px; font: 600 12px Inter, sans-serif; background: none; border: 0; cursor: pointer; }
+  .switcher a.on { background: #f4ca5d; color: #222; }
+  .switcher button { border-left: 1px solid #444; border-radius: 0 6px 6px 0; }
+  .mock { display: none; }
+  .mock:target, body:not(:has(.mock:target)) #today { display: flex; }
+
+  .app { min-height: 100vh; }
+  .sidebar { width: 190px; flex: 0 0 190px; background: var(--sidebar); padding: 16px 10px; border-right: 1px solid var(--border-light); }
+  .logo { font: 700 17px Poppins, sans-serif; padding: 4px 8px 22px; }
+  .nav a { display: block; padding: 8px 10px; border-radius: 7px; color: var(--soft); text-decoration: none; margin-bottom: 2px; }
+  .nav a.on { background: linear-gradient(90deg, #6f0c0b, #8b1716); color: #fff; font-weight: 600; }
+  .main { flex: 1; min-width: 0; }
+  .header { height: 34px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 1px solid var(--border-light); font-size: 11px; color: var(--muted); }
+  .header b { color: var(--text); }
+  .page { padding: 18px 22px 40px; }
+
+  .card { background: var(--card); border: 1px solid var(--border-light); border-radius: 10px; padding: 14px 16px; }
+  .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .card-head h2 { font-size: 15px; }
+  .card-head p { margin: 0; color: var(--muted); font-size: 12px; }
+  .card-head .end { margin-left: auto; }
+  .ico { width: 28px; height: 28px; border-radius: 7px; background: rgba(162,29,27,.16); color: var(--red-ink); display: grid; place-items: center; flex: none; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--border); background: var(--raised); color: var(--soft); font-weight: 600; font-size: 12px; white-space: nowrap; cursor: pointer; text-decoration: none; }
+  .btn.primary { background: var(--red); border-color: var(--red-bright); color: #fff; }
+  .btn.ghost { background: transparent; border-color: transparent; }
+  .btn.sm { height: 28px; padding: 0 10px; }
+  .link { color: var(--red-ink); font-weight: 600; font-size: 12px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+  .muted { color: var(--muted); } .small { font-size: 12px; }
+  .row { display: flex; align-items: center; gap: 10px; } .grow { flex: 1; min-width: 0; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .pill.live { background: rgba(107,197,142,.15); color: var(--green); }
+  .pill.sched { background: rgba(127,178,255,.13); color: var(--blue); }
+  .pill.wait { background: rgba(244,202,93,.13); color: var(--gold); }
+  .pill.off { background: rgba(160,160,160,.13); color: var(--muted); }
+
+  /* greeting */
+  .hello { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+  .hello h1 { font-size: 22px; }
+  .hello p { margin: 2px 0 0; color: var(--muted); }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* KPI tiles */
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .kpi { display: block; text-decoration: none; color: inherit; background: var(--card); border: 1px solid var(--border-light); border-radius: 10px; padding: 14px 16px; transition: border-color .15s; }
+  .kpi:hover { border-color: var(--border); }
+  .kpi-top { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; font-weight: 600; }
+  .kpi-val { font: 700 30px/1.1 Poppins, sans-serif; margin: 8px 0 2px; font-variant-numeric: tabular-nums; }
+  .kpi-sub { color: var(--muted); font-size: 12px; }
+  .kpi-sub b { color: var(--soft); }
+
+  /* TV preview */
+  .tv { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: radial-gradient(circle at 50% 18%, #5a0f0f, #140203 70%); display: grid; place-items: center; border: 1px solid var(--border-light); }
+  .tv::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(#ff3b3b 1px, transparent 1.5px); background-size: 46px 46px; opacity: .25; }
+  .tv .t { position: absolute; top: 12%; left: 0; right: 0; text-align: center; color: #f0c64e; font: 700 clamp(14px, 2.4vw, 24px) Poppins, sans-serif; letter-spacing: .02em; }
+  .tv .e { color: #e9dede; font-size: 12px; }
+  .tv .strip { position: absolute; left: 6%; right: 6%; bottom: 7%; padding: 5px 10px; background: #2e0505; border: 1px solid rgba(240,214,137,.45); color: #f0d689; font: 700 11px Poppins, sans-serif; text-align: center; border-radius: 3px; }
+  .board-switch { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+
+  /* lists */
+  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 1px solid var(--border-light); border-radius: 8px; background: rgba(255,255,255,.02); }
+  body.light .item { background: #fff; }
+  .item .t { font-weight: 600; }
+  .item small { display: block; color: var(--muted); font-size: 12px; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #5a2a2a, #2a1414); display: grid; place-items: center; color: #e8c9c9; font-weight: 700; font-size: 12px; flex: none; }
+  .toggle { width: 34px; height: 19px; border-radius: 999px; background: rgba(160,160,160,.35); position: relative; flex: none; }
+  .toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; }
+  .toggle.on { background: #2f8f57; } .toggle.on::after { left: 17px; }
+  .empty { display: grid; place-items: center; gap: 8px; padding: 22px 10px; border: 1px dashed var(--border); border-radius: 8px; color: var(--muted); text-align: center; }
+  .sec-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 8px; }
+
+  /* chart */
+  .chart { display: flex; align-items: flex-end; gap: 6px; height: 150px; padding: 18px 0 0; border-bottom: 1px solid var(--border); position: relative; }
+  .chart .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; position: relative; }
+  .chart .bar { width: min(26px, 70%); background: var(--bar); border-radius: 4px 4px 0 0; opacity: .85; }
+  .chart .col.today .bar { opacity: 1; box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--bar); }
+  .chart .v { font-size: 11px; color: var(--soft); margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+  .chart-x { display: flex; gap: 6px; margin-top: 6px; }
+  .chart-x span { flex: 1; text-align: center; font-size: 10.5px; color: var(--muted); }
+  .chart-x span.today { color: var(--text); font-weight: 700; }
+  .grid-line { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--border-light); }
+
+  /* hbars */
+  .hbars { display: grid; gap: 7px; }
+  .hbar { display: grid; grid-template-columns: 74px 1fr 26px; align-items: center; gap: 8px; font-size: 12px; }
+  .hbar .track { height: 8px; border-radius: 4px; background: var(--border-light); overflow: hidden; }
+  .hbar .track b { display: block; height: 100%; background: var(--bar); border-radius: 4px; }
+  .hbar .n { text-align: right; font-variant-numeric: tabular-nums; color: var(--soft); }
+
+  /* layouts */
+  .two { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .stack > * + * { margin-top: 14px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .note { margin-top: 20px; padding: 10px 14px; border: 1px dashed var(--border); border-radius: 8px; color: var(--muted); font-size: 12px; }
+  .hero { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
+  .kpi-col { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr; gap: 12px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="tv" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></symbol>
+  <symbol id="img" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
+  <symbol id="userplus" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></symbol>
+  <symbol id="mega" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
+  <symbol id="brief" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+  <symbol id="ext" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></symbol>
+  <symbol id="pencil" viewBox="0 0 24 24"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></symbol>
+</svg>
+
+<nav class="switcher">
+  <a href="#today">A · Today first</a>
+  <a href="#polish">B · Same order, polished</a>
+  <a href="#tvfirst">C · TV first</a>
+  <button onclick="document.body.classList.toggle('light')">Light / dark</button>
+</nav>
+
+<!-- reusable bits are repeated so each mock stands alone -->
+
+<!-- ================= A: TODAY FIRST ================= -->
+<div class="app mock" id="today">
+  <aside class="sidebar"><div class="logo">Hyacinth</div><div class="nav"><a class="on">Dashboard</a><a>Interviews</a><a>Hired</a><a>Announcements</a><a>Visual Board</a><a>Settings</a><a>Help</a></div></aside>
+  <div class="main">
+    <div class="header"><b>Dashboard</b><span>PHILIPPINE Dec 15, 1:04 AM · EASTERN Dec 14, 12:04 PM</span></div>
+    <div class="page">
+      <div class="hello">
+        <div><h1>Good morning</h1><p>Monday, December 15 · 3 interviews today · Welcome board is on the TV</p></div>
+        <div class="actions"><a class="btn primary"><svg class="i"><use href="#plus"/></svg>Add candidate</a><a class="btn"><svg class="i"><use href="#mega"/></svg>Post announcement</a><a class="btn"><svg class="i"><use href="#ext"/></svg>Open the TV</a></div>
+      </div>
+
+      <div class="kpis">
+        <a class="kpi"><div class="kpi-top"><svg class="i"><use href="#cal"/></svg>Interviews today</div><div class="kpi-val">3</div><div class="kpi-sub"><b>12</b> this week · 115 in total</div></a>
+        <a class="kpi"><div class="kpi-top"><svg class="i"><use href="#tv"/></svg>On the candidate board</div><div class="kpi-val">4</div><div class="kpi-sub">people shown right now</div></a>
+        <a class="kpi"><div class="kpi-top"><svg class="i"><use href="#userplus"/></svg>Starting today</div><div class="kpi-val">0</div><div class="kpi-sub">on the Welcome board</div></a>
+        <a class="kpi"><div class="kpi-top"><svg class="i"><use href="#img"/></svg>Photos on the board</div><div class="kpi-val">30</div><div class="kpi-sub">in frames and carousels</div></a>
+      </div>
+
+      <div class="two">
+        <div class="stack">
+          <section class="card">
+            <div class="card-head"><span class="ico"><svg class="i"><use href="#users"/></svg></span><div><h2>Today's interviews</h2><p>Drag to change the board order. Switch to hide someone from the TV.</p></div><a class="link end">All interviews <svg class="i"><use href="#arrow"/></svg></a></div>
+            <ul class="list">
+              <li class="item"><span class="avatar">JS</span><div class="grow"><div class="t">Jenny S.</div><small>BS Psychology</small></div><span class="pill wait">Waiting</span><span class="toggle on"></span></li>
+              <li class="item"><span class="avatar">MR</span><div class="grow"><div class="t">Marco Reyes</div><small>BS Information Technology</small></div><span class="pill sched">Scheduled</span><span class="toggle on"></span></li>
+              <li class="item"><span class="avatar">AL</span><div class="grow"><div class="t">Ana Lim</div><small>BS Accountancy</small></div><span class="pill sched">Scheduled</span><span class="toggle"></span></li>
+            </ul>
+          </section>
+
+          <section class="card">
+            <div class="card-head"><span class="ico"><svg class="i"><use href="#cal"/></svg></span><div><h2>Interview schedule</h2><p>Candidates per interview day.</p></div><span class="end small muted">17 days · 128 interviews</span></div>
+            <div class="chart">
+              <span class="grid-line" style="top:18px"></span><span class="grid-line" style="top:84px"></span>
+              <div class="col"><span class="v">1</span><span class="bar" style="height:9px"></span></div>
+              <div class="col"><span class="v">6</span><span class="bar" style="height:54px"></span></div>
+              <div class="col"><span class="v">6</span><span class="bar" style="height:54px"></span></div>
+              <div class="col"><span class="v">6</span><span class="bar" style="height:54px"></span></div>
+              <div class="col"><span class="v">7</span><span class="bar" style="height:63px"></span></div>
+              <div class="col"><span class="v">6</span><span class="bar" style="height:54px"></span></div>
+              <div class="col"><span class="v">8</span><span class="bar" style="height:72px"></span></div>
+              <div class="col"><span class="v">7</span><span class="bar" style="height:63px"></span></div>
+              <div class="col"><span class="v">9</span><span class="bar" style="height:81px"></span></div>
+              <div class="col"><span class="v">10</span><span class="bar" style="height:90px"></span></div>
+              <div class="col"><span class="v">12</span><span class="bar" style="height:108px"></span></div>
+              <div class="col today"><span class="v">3</span><span class="bar" style="height:27px"></span></div>
+            </div>
+            <div class="chart-x"><span>9/8</span><span>9/10</span><span>9/25</span><span>10/7</span><span>10/9</span><span>11/3</span><span>11/30</span><span>12/1</span><span>12/2</span><span>12/3</span><span>12/7</span><span class="today">Today</span></div>
+          </section>
+
+          <section class="card">
+            <div class="card-head"><span class="ico"><svg class="i"><use href="#brief"/></svg></span><div><h2>Hiring</h2><p>Hires by start month, and the top departments.</p></div><a class="link end">All hires <svg class="i"><use href="#arrow"/></svg></a></div>
+            <div class="hbars">
+              <div class="hbar"><span>Oct 2026</span><span class="track"><b style="width:0"></b></span><span class="n">0</span></div>
+              <div class="hbar"><span>Nov 2026</span><span class="track"><b style="width:40%"></b></span><span class="n">2</span></div>
+              <div class="hbar"><span>Dec 2026</span><span class="track"><b style="width:60%"></b></span><span class="n">3</span></div>
+            </div>
+            <div class="sec-label">Top departments</div>
+            <div class="hbars"><div class="hbar"><span>LAWG</span><span class="track"><b style="width:100%"></b></span><span class="n">3</span></div><div class="hbar"><span>APEX</span><span class="track"><b style="width:33%"></b></span><span class="n">1</span></div></div>
+          </section>
+        </div>
+
+        <div class="stack">
+          <section class="card">
+            <div class="card-head"><span class="ico"><svg class="i"><use href="#tv"/></svg></span><div><h2>On the TV</h2><p>Welcome board · <span class="pill live">Live</span></p></div><span class="end row" style="gap:4px"><a class="btn sm ghost"><svg class="i"><use href="#pencil"/></svg>Edit</a><a class="btn sm ghost"><svg class="i"><use href="#ext"/></svg>Open</a></span></div>
+            <div class="tv"><span class="t">WELCOME TO THE TEAM</span><span class="e">No new interns today.</span><span class="strip">Final interviews resume at 1:00 PM.</span></div>
+            <div class="board-switch small muted">Switch the TV to <a class="link">Candidate board</a></div>
+          </section>
+
+          <section class="card">
+            <div class="card-head"><span class="ico"><svg class="i"><use href="#mega"/></svg></span><div><h2>Announcements</h2><p>What the banner says.</p></div><a class="link end">Manage <svg class="i"><use href="#arrow"/></svg></a></div>
+            <div class="sec-label" style="margin-top:0">Now</div>
+            <div class="empty">Nothing on the banner right now.<a class="btn sm"><svg class="i"><use href="#plus"/></svg>Post one</a></div>
+            <div class="sec-label">Coming up</div>
+            <ul class="list"><li class="item"><div class="grow"><div class="t">Office closes early on Friday.</div><small>Dec 19, 8:00 AM</small></div><span class="pill sched">Scheduled</span></li></ul>
+          </section>
+
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= B: SAME ORDER, POLISHED ================= -->
+<div class="app mock" id="polish">
+  <aside class="sidebar"><div class="logo">Hyacinth</div><div class="nav"><a class="on">Dashboard</a><a>Interviews</a><a>Hired</a><a>Announcements</a><a>Visual Board</a><a>Settings</a><a>Help</a></div></aside>
+  <div class="main">
+    <div class="header"><b>Dashboard</b><span>PHILIPPINE Dec 15, 1:04 AM · EASTERN Dec 14, 12:04 PM</span></div>
+    <div class="page">
+      <div class="kpis">
+        <a class="kpi"><div class="kpi-top"><svg class="i"><use href="#users"/></svg>Interview candidates</div><div class="kpi-val">115</div><div class="kpi-sub"><b>12</b> interviews this week</div></a>
+        <a class="kpi"><div class="kpi-top"><svg class="i"><use href="#tv"/></svg>Shown on the board</div><div class="kpi-val">4</div><div class="kpi-sub">candidates on the TV now</div></a>
+        <a class="kpi"><div class="kpi-top"><svg class="i"><use href="#img"/></svg>Photos on the board</div><div class="kpi-val">30</div><div class="kpi-sub">in frames and carousels</div></a>
+        <a class="kpi"><div class="kpi-top"><svg class="i"><use href="#userplus"/></svg>Starting today</div><div class="kpi-val">0</div><div class="kpi-sub">on the Welcome board</div></a>
+      </div>
+
+      <div class="pair" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);margin-bottom:14px">
+        <section class="card">
+          <div class="card-head"><span class="ico"><svg class="i"><use href="#mega"/></svg></span><div><h2>Announcements</h2><p>The banner now, and what's scheduled.</p></div><a class="link end">Manage <svg class="i"><use href="#arrow"/></svg></a></div>
+          <div class="sec-label" style="margin-top:0">On the banner now</div>
+          <div class="empty">Nothing on the banner right now.<a class="btn sm"><svg class="i"><use href="#plus"/></svg>Post one</a></div>
+          <div class="sec-label">Coming up</div>
+          <ul class="list"><li class="item"><div class="grow"><div class="t">Office closes early on Friday.</div><small>Dec 19, 8:00 AM</small></div><span class="pill sched">Scheduled</span></li></ul>
+        </section>
+        <section class="card">
+          <div class="card-head"><span class="ico"><svg class="i"><use href="#tv"/></svg></span><div><h2>Visual Board</h2><p>Welcome board · <span class="pill live">Live</span></p></div><span class="end row" style="gap:4px"><a class="btn sm ghost"><svg class="i"><use href="#pencil"/></svg>Edit</a><a class="btn sm ghost"><svg class="i"><use href="#ext"/></svg>Open</a></span></div>
+          <div class="tv"><span class="t">WELCOME TO THE TEAM</span><span class="e">No new interns today.</span><span class="strip">Final interviews resume at 1:00 PM.</span></div>
+        </section>
+      </div>
+
+      <div class="pair" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);margin-bottom:14px">
+        <section class="card">
+          <div class="card-head"><span class="ico"><svg class="i"><use href="#cal"/></svg></span><div><h2>Interview schedule</h2><p>Candidates per interview day.</p></div></div>
+          <div class="chart">
+            <span class="grid-line" style="top:18px"></span><span class="grid-line" style="top:84px"></span>
+            <div class="col"><span class="v">1</span><span class="bar" style="height:9px"></span></div><div class="col"><span class="v">6</span><span class="bar" style="height:54px"></span></div><div class="col"><span class="v">6</span><span class="bar" style="height:54px"></span></div><div class="col"><span class="v">7</span><span class="bar" style="height:63px"></span></div><div class="col"><span class="v">8</span><span class="bar" style="height:72px"></span></div><div class="col"><span class="v">9</span><span class="bar" style="height:81px"></span></div><div class="col"><span class="v">10</span><span class="bar" style="height:90px"></span></div><div class="col"><span class="v">12</span><span class="bar" style="height:108px"></span></div><div class="col today"><span class="v">3</span><span class="bar" style="height:27px"></span></div>
+          </div>
+          <div class="chart-x"><span>9/8</span><span>9/10</span><span>9/25</span><span>10/9</span><span>11/30</span><span>12/2</span><span>12/3</span><span>12/7</span><span class="today">Today</span></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><span class="ico"><svg class="i"><use href="#brief"/></svg></span><div><h2>Hiring</h2><p>By start month and department.</p></div><a class="link end">All hires</a></div>
+          <div class="hbars"><div class="hbar"><span>Oct 2026</span><span class="track"><b style="width:0"></b></span><span class="n">0</span></div><div class="hbar"><span>Nov 2026</span><span class="track"><b style="width:40%"></b></span><span class="n">2</span></div><div class="hbar"><span>Dec 2026</span><span class="track"><b style="width:60%"></b></span><span class="n">3</span></div></div>
+          <div class="sec-label">Top departments</div>
+          <div class="hbars"><div class="hbar"><span>LAWG</span><span class="track"><b style="width:100%"></b></span><span class="n">3</span></div></div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-head"><span class="ico"><svg class="i"><use href="#users"/></svg></span><div><h2>Today's interviews</h2><p>Drag to change the board order.</p></div><span class="end small muted">3 today</span></div>
+        <ul class="list">
+          <li class="item"><span class="avatar">JS</span><div class="grow"><div class="t">Jenny S.</div><small>BS Psychology</small></div><span class="small muted">Added Dec 12</span><span class="toggle on"></span></li>
+          <li class="item"><span class="avatar">MR</span><div class="grow"><div class="t">Marco Reyes</div><small>BS Information Technology</small></div><span class="small muted">Added Dec 12</span><span class="toggle on"></span></li>
+        </ul>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- ================= C: TV FIRST ================= -->
+<div class="app mock" id="tvfirst">
+  <aside class="sidebar"><div class="logo">Hyacinth</div><div class="nav"><a class="on">Dashboard</a><a>Interviews</a><a>Hired</a><a>Announcements</a><a>Visual Board</a><a>Settings</a><a>Help</a></div></aside>
+  <div class="main">
+    <div class="header"><b>Dashboard</b><span>PHILIPPINE Dec 15, 1:04 AM · EASTERN Dec 14, 12:04 PM</span></div>
+    <div class="page">
+      <div class="hero">
+        <section class="card">
+          <div class="card-head"><span class="ico"><svg class="i"><use href="#tv"/></svg></span><div><h2>On the TV right now</h2><p>Welcome board · <span class="pill live">Live</span></p></div><span class="end row" style="gap:6px"><a class="btn sm">Switch to Candidate board</a><a class="btn sm"><svg class="i"><use href="#pencil"/></svg>Edit</a><a class="btn sm"><svg class="i"><use href="#ext"/></svg>Open</a></span></div>
+          <div class="tv"><span class="t">WELCOME TO THE TEAM</span><span class="e">No new interns today.</span><span class="strip">Final interviews resume at 1:00 PM.</span></div>
+        </section>
+        <div class="kpi-col">
+          <a class="kpi"><div class="kpi-top"><svg class="i"><use href="#cal"/></svg>Interviews today</div><div class="kpi-val">3</div><div class="kpi-sub"><b>12</b> this week</div></a>
+          <a class="kpi"><div class="kpi-top"><svg class="i"><use href="#userplus"/></svg>Starting today</div><div class="kpi-val">0</div><div class="kpi-sub">on the Welcome board</div></a>
+          <a class="kpi"><div class="kpi-top"><svg class="i"><use href="#tv"/></svg>On the board</div><div class="kpi-val">4</div><div class="kpi-sub">candidates shown</div></a>
+          <a class="kpi"><div class="kpi-top"><svg class="i"><use href="#img"/></svg>Photos</div><div class="kpi-val">30</div><div class="kpi-sub">in frames</div></a>
+          <section class="card" style="grid-column:1/-1">
+            <div class="card-head" style="margin-bottom:8px"><span class="ico"><svg class="i"><use href="#mega"/></svg></span><div><h2>Banner</h2><p>Nothing on it now · 1 coming up</p></div><a class="link end">Post <svg class="i"><use href="#arrow"/></svg></a></div>
+            <ul class="list"><li class="item"><div class="grow"><div class="t">Office closes early on Friday.</div><small>Dec 19, 8:00 AM</small></div><span class="pill sched">Scheduled</span></li></ul>
+          </section>
+        </div>
+      </div>
+
+      <div class="pair" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+        <section class="card">
+          <div class="card-head"><span class="ico"><svg class="i"><use href="#users"/></svg></span><div><h2>Today's interviews</h2><p>Drag to reorder the board.</p></div><a class="link end">All <svg class="i"><use href="#arrow"/></svg></a></div>
+          <ul class="list">
+            <li class="item"><span class="avatar">JS</span><div class="grow"><div class="t">Jenny S.</div><small>BS Psychology</small></div><span class="toggle on"></span></li>
+            <li class="item"><span class="avatar">MR</span><div class="grow"><div class="t">Marco Reyes</div><small>BS Information Technology</small></div><span class="toggle on"></span></li>
+            <li class="item"><span class="avatar">AL</span><div class="grow"><div class="t">Ana Lim</div><small>BS Accountancy</small></div><span class="toggle"></span></li>
+          </ul>
+        </section>
+        <section class="card">
+          <div class="card-head"><span class="ico"><svg class="i"><use href="#cal"/></svg></span><div><h2>Interview schedule</h2><p>Candidates per interview day.</p></div></div>
+          <div class="chart">
+            <span class="grid-line" style="top:18px"></span><span class="grid-line" style="top:84px"></span>
+            <div class="col"><span class="v">6</span><span class="bar" style="height:54px"></span></div><div class="col"><span class="v">7</span><span class="bar" style="height:63px"></span></div><div class="col"><span class="v">8</span><span class="bar" style="height:72px"></span></div><div class="col"><span class="v">9</span><span class="bar" style="height:81px"></span></div><div class="col"><span class="v">10</span><span class="bar" style="height:90px"></span></div><div class="col"><span class="v">12</span><span class="bar" style="height:108px"></span></div><div class="col today"><span class="v">3</span><span class="bar" style="height:27px"></span></div>
+          </div>
+          <div class="chart-x"><span>10/9</span><span>11/30</span><span>12/1</span><span>12/2</span><span>12/3</span><span>12/7</span><span class="today">Today</span></div>
+        </section>
+      </div>
+      <p class="note">Hiring (by month and department) moves to the Hired page in this option, to keep the dashboard about today.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  const mark = () => { const h = location.hash || '#today'; document.querySelectorAll('.switcher a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === h)); };
+  addEventListener('hashchange', mark); mark();
+</script>
+</body>
+</html>

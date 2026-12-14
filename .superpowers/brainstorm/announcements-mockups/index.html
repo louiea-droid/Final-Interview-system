@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Announcements mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #212121; --sidebar: #171717; --card: #2a2a2a; --raised: #303030; --field: #262626;
+    --red: #6f0c0b; --red-bright: #a21d1b; --red-ink: #e0453f; --text: #ececec; --soft: #c6c6c6; --muted: #a3a3a3;
+    --border: rgba(255,255,255,.13); --border-light: rgba(255,255,255,.07); --green: #6bc58e; --gold: #f4ca5d; --blue: #7fb2ff;
+  }
+  body.light {
+    --bg: #f5efed; --sidebar: #fbf6f3; --card: #fffdfa; --raised: #fff; --field: #fff;
+    --text: #2a1d1d; --soft: #4a3a3a; --muted: #6b5a5a; --border: rgba(91,55,55,.22); --border-light: rgba(91,55,55,.13);
+    --green: #1f6b3f; --gold: #8a5d00; --blue: #1d4fa0; --red-ink: #a21d1b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.5 Inter, "Segoe UI", system-ui, sans-serif; }
+  h1, h2, h3 { font-family: Poppins, "Segoe UI", sans-serif; margin: 0; }
+  svg.i { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  .switcher { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 99; display: flex; gap: 6px; padding: 5px; background: #000; border: 1px solid #444; border-radius: 10px; }
+  .switcher a, .switcher button { color: #ddd; text-decoration: none; padding: 5px 12px; border-radius: 6px; font: 600 12px Inter, sans-serif; background: none; border: 0; cursor: pointer; }
+  .switcher a.on { background: var(--gold); color: #222; }
+  body.light .switcher a.on { background: #f4ca5d; }
+  .switcher button { border-left: 1px solid #444; border-radius: 0 6px 6px 0; }
+  .mock { display: none; }
+  .mock:target, body:not(:has(.mock:target)) #combo { display: flex; }
+
+  /* app chrome */
+  .app { min-height: 100vh; }
+  .sidebar { width: 190px; flex: 0 0 190px; background: var(--sidebar); padding: 16px 10px; border-right: 1px solid var(--border-light); }
+  .logo { font: 700 17px Poppins, sans-serif; padding: 4px 8px 22px; }
+  .nav a { display: block; padding: 8px 10px; border-radius: 7px; color: var(--soft); text-decoration: none; margin-bottom: 2px; }
+  .nav a.on { background: linear-gradient(90deg, #6f0c0b, #8b1716); color: #fff; font-weight: 600; }
+  .main { flex: 1; min-width: 0; }
+  .header { height: 34px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 1px solid var(--border-light); font-size: 11px; color: var(--muted); }
+  .header b { color: var(--text); }
+  .page { padding: 18px 22px 60px; max-width: 1240px; }
+  .subtitle { color: var(--muted); margin: 0 0 16px; }
+
+  /* shared */
+  .card { background: var(--card); border: 1px solid var(--border-light); border-radius: 10px; padding: 16px; }
+  .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .card-head h2 { font-size: 16px; }
+  .card-head p { margin: 0; color: var(--muted); font-size: 12px; }
+  .card-head .end { margin-left: auto; }
+  .ico { width: 28px; height: 28px; border-radius: 7px; background: rgba(162,29,27,.16); color: var(--red-ink); display: grid; place-items: center; flex: none; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--border); background: var(--raised); color: var(--soft); font-weight: 600; font-size: 12px; white-space: nowrap; cursor: pointer; }
+  .btn.primary { background: var(--red); border-color: var(--red-bright); color: #fff; }
+  .btn.ghost { background: transparent; border-color: transparent; }
+  .btn.icon { width: 32px; padding: 0; justify-content: center; }
+  .btn.danger { color: var(--red-ink); }
+  .field-label { display: block; font-size: 12px; font-weight: 600; color: var(--soft); margin-bottom: 6px; }
+  .textarea { min-height: 92px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--field); color: var(--text); font-size: 14px; }
+  .textarea:focus-within, .textarea.focus { border-color: var(--red-bright); box-shadow: 0 0 0 3px rgba(162,29,27,.22); }
+  .count { font-size: 11px; color: var(--muted); text-align: right; margin-top: 4px; }
+  .select, .input { height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--border); background: var(--field); color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; min-width: 0; }
+  .select::after { content: ""; width: 7px; height: 7px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg) translateY(-2px); }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; padding: 2px; background: var(--field); }
+  .seg span { padding: 5px 12px; border-radius: 6px; font-weight: 600; font-size: 12px; color: var(--muted); cursor: pointer; }
+  .seg span.on { background: var(--raised); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  body.light .seg span.on { background: #f3e4e2; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .pill.live { background: rgba(107,197,142,.15); color: var(--green); }
+  .pill.sched { background: rgba(127,178,255,.13); color: var(--blue); }
+  .pill.off { background: rgba(160,160,160,.13); color: var(--muted); }
+  .toggle { width: 34px; height: 19px; border-radius: 999px; background: rgba(160,160,160,.35); position: relative; flex: none; cursor: pointer; }
+  .toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; }
+  .toggle.on { background: #2f8f57; }
+  .toggle.on::after { left: 17px; }
+  .check { width: 18px; height: 18px; border-radius: 5px; border: 1px solid var(--border); flex: none; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .grow { flex: 1; min-width: 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+
+  /* the banner preview, as on the TV */
+  .tv { border-radius: 10px; overflow: hidden; background: radial-gradient(circle at 50% 0%, #4a0b0b, #140203 75%); padding: 18px 18px 16px; border: 1px solid var(--border-light); }
+  .tv-label { display: flex; align-items: center; justify-content: space-between; color: #bfa8a8; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 10px; }
+  .banner { display: flex; align-items: center; gap: 14px; justify-content: center; padding: 14px 18px; background: #2e0505; border: 1px solid rgba(240,214,137,.45); border-radius: 6px; color: #f0d689; font: 700 22px Poppins, sans-serif; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+  .banner .em { font-size: 22px; }
+  .caret { display: inline-block; width: 2px; height: 22px; background: #f0d689; margin-left: 2px; vertical-align: -3px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .caret { animation: none; } }
+  .dots { display: flex; justify-content: center; gap: 5px; margin-top: 10px; }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.25); }
+  .dots i.on { background: #f0d689; }
+
+  /* labelled style controls */
+  .group { border: 1px solid var(--border-light); border-radius: 9px; background: rgba(255,255,255,.015); }
+  body.light .group { background: rgba(255,255,255,.6); }
+  .group + .group { margin-top: 8px; }
+  .group-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-weight: 600; cursor: pointer; }
+  .group-head .sum { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 500; }
+  .group-head .chev { width: 7px; height: 7px; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); margin-left: 6px; }
+  .group.closed .chev { transform: rotate(-45deg); }
+  .group-body { padding: 2px 12px 12px; display: grid; gap: 12px; }
+  .group.closed .group-body { display: none; }
+  .ctl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+  .ctl label { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+  .slider { display: flex; align-items: center; gap: 10px; }
+  .slider .track { flex: 1; height: 4px; border-radius: 4px; background: var(--border); position: relative; }
+  .slider .track b { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--gold); }
+  body.light .slider .track b { background: #c08a12; }
+  .slider .track b::after { content: ""; position: absolute; right: -7px; top: -5px; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid var(--gold); }
+  .slider .val { min-width: 50px; height: 26px; border-radius: 6px; border: 1px solid var(--border); background: var(--field); display: grid; place-items: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .swatches { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .sw { width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); cursor: pointer; }
+  .sw.on { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .sw.more { display: grid; place-items: center; border: 1px dashed var(--border); box-shadow: none; color: var(--muted); }
+  .icons { display: flex; gap: 6px; flex-wrap: wrap; }
+  .icons span { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border); display: grid; place-items: center; font-size: 17px; cursor: pointer; background: var(--field); }
+  .icons span.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+
+  /* list */
+  .tools { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .search { flex: 1; max-width: 320px; }
+  .ann { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border: 1px solid var(--border-light); border-radius: 9px; background: rgba(255,255,255,.02); }
+  body.light .ann { background: #fff; }
+  .ann + .ann { margin-top: 8px; }
+  .ann .msg { font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ann .meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .ann .acts { display: flex; gap: 4px; opacity: .85; }
+  .ann.is-off .msg { color: var(--muted); font-weight: 500; }
+  .list-group { margin-top: 14px; }
+  .list-group h3 { font: 600 11px Inter, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+  .list-group h3 .n { background: var(--raised); border: 1px solid var(--border-light); border-radius: 999px; padding: 0 7px; font-size: 11px; color: var(--soft); }
+  .note { margin-top: 26px; padding: 10px 14px; border: 1px dashed var(--border); border-radius: 8px; color: var(--muted); font-size: 12px; }
+
+  /* A: compose + preview */
+  .a-top { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 14px; align-items: start; margin-bottom: 14px; }
+  .a-sticky { position: sticky; top: 14px; }
+
+  /* B: polished */
+  .b-top { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: stretch; margin-bottom: 14px; }
+  .b-top .card { display: flex; flex-direction: column; }
+  .b-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .b-sub { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 4px 0 6px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--border-light); }
+  td { padding: 11px 10px; border-bottom: 1px solid var(--border-light); vertical-align: middle; }
+  tr:hover td { background: rgba(255,255,255,.025); }
+
+  /* C: drawer */
+  .c-wrap { position: relative; }
+  .c-top { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 440px; background: var(--card); border-left: 1px solid var(--border); box-shadow: -18px 0 40px rgba(0,0,0,.35); padding: 18px; overflow: auto; z-index: 50; }
+  .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 40; }
+  .drawer-foot { position: sticky; bottom: -18px; margin: 16px -18px -18px; padding: 12px 18px; background: var(--card); border-top: 1px solid var(--border-light); display: flex; justify-content: space-between; }
+  .mini-banner { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #2e0505; border-radius: 6px; color: #f0d689; font: 700 14px Poppins, sans-serif; border: 1px solid rgba(240,214,137,.4); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="megaphone" viewBox="0 0 24 24"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></symbol>
+  <symbol id="type" viewBox="0 0 24 24"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></symbol>
+  <symbol id="palette" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16a6 6 0 0 0 6-6c0-4.9-4.5-8.6-10-8.6z"/></symbol>
+  <symbol id="timer" viewBox="0 0 24 24"><line x1="10" y1="2" x2="14" y2="2"/><line x1="12" y1="14" x2="15" y2="11"/><circle cx="12" cy="14" r="8"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></symbol>
+  <symbol id="pencil" viewBox="0 0 24 24"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.6" y2="16.6"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+  <symbol id="brush" viewBox="0 0 24 24"><path d="M9.06 11.9 17.1 3.9a2.12 2.12 0 1 1 3 3l-8.05 8.04"/><path d="M7.07 14.94C5.4 14.94 4 16.3 4 18c0 1.3-2.5 1.5-2 2 1.08 1.1 2.49 2 4 2 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-2.93-3.02z"/></symbol>
+  <symbol id="tv" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></symbol>
+  <symbol id="grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="18" r="1"/></symbol>
+</svg>
+
+<nav class="switcher">
+  <a href="#combo">A+C</a>
+  <a href="#combo-open">A+C · style open</a>
+  <a href="#compose" id="s1">A · Compose + live preview</a>
+  <a href="#polish" id="s2">B · Same layout, polished</a>
+  <a href="#drawer" id="s3">C · Style drawer</a>
+  <button onclick="document.body.classList.toggle('light')">Light / dark</button>
+</nav>
+
+<!-- ============ A + C COMBINED ============ -->
+<div class="app mock" id="combo">
+  <aside class="sidebar"><div class="logo">Hyacinth</div><div class="nav"><a>Dashboard</a><a>Interviews</a><a>Hired</a><a class="on">Announcements</a><a>Visual Board</a><a>Settings</a><a>Help</a></div></aside>
+  <div class="main">
+    <div class="header"><b>Announcements</b><span>PHILIPPINE Dec 15, 12:50 AM · EASTERN Dec 14, 11:50 AM</span></div>
+    <div class="page">
+      <p class="subtitle">Messages that scroll across the banner on the TV board.</p>
+      <div class="a-top" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch">
+        <section class="card">
+          <div class="card-head"><span class="ico"><svg class="i"><use href="#megaphone"/></svg></span><div><h2>New announcement</h2><p>Shows on the TV as soon as you post it.</p></div></div>
+          <label class="field-label">Message</label>
+          <div class="textarea focus">Final interviews resume at 1:00 PM.</div>
+          <div class="count">36 / 120 · fits on one line</div>
+          <div class="row" style="margin-top:12px">
+            <span class="seg"><span class="on">Post now</span><span>Schedule</span></span>
+            <span class="grow"></span>
+            <span class="btn primary"><svg class="i"><use href="#send"/></svg>Post announcement</span>
+          </div>
+        </section>
+        <section class="card">
+          <div class="card-head"><span class="ico"><svg class="i"><use href="#tv"/></svg></span><div><h2>Preview</h2><p>The TV banner, with what you're typing.</p></div><span class="btn end"><svg class="i"><use href="#brush"/></svg>Banner style</span></div>
+          <div class="tv">
+            <div class="tv-label"><span>TV banner</span><span>1 of 3 · 7 s each</span></div>
+            <div class="banner"><span class="em">📢</span><span>Final interviews resume at 1:00 PM.<span class="caret"></span></span></div>
+            <div class="dots"><i class="on"></i><i></i><i></i></div>
+          </div>
+          <p class="small muted" style="margin:10px 0 0">Poppins Semibold · gold on maroon · 📢 · 7 s per message</p>
+        </section>
+      </div>
+      <section class="card">
+        <div class="card-head"><span class="ico"><svg class="i"><use href="#megaphone"/></svg></span><div><h2>All announcements</h2><p>Turn one off to take it off the TV without deleting it.</p></div></div>
+        <div class="tools"><div class="input search"><svg class="i"><use href="#search"/></svg><span class="grow muted">Search announcements</span></div><span class="seg"><span class="on">All 5</span><span>On the TV 2</span><span>Scheduled 1</span><span>Off 2</span></span></div>
+
+        <div class="list-group"><h3>On the TV now <span class="n">2</span></h3>
+          <div class="ann"><span class="toggle on" title="On the TV"></span><div class="grow"><div class="msg">Final interviews resume at 1:00 PM.</div><div class="meta">Posted Dec 14, 9:12 AM</div></div><span class="pill live">Live</span><span class="acts"><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></span></div>
+          <div class="ann"><span class="toggle on"></span><div class="grow"><div class="msg">Welcome to our new interns starting this week!</div><div class="meta">Posted Dec 12, 4:40 PM</div></div><span class="pill live">Live</span><span class="acts"><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></span></div>
+        </div>
+        <div class="list-group"><h3>Scheduled <span class="n">1</span></h3>
+          <div class="ann"><span class="toggle on"></span><div class="grow"><div class="msg">Office closes early on Friday for the holiday party.</div><div class="meta"><svg class="i" style="width:12px;height:12px;vertical-align:-2px"><use href="#cal"/></svg> Goes live Dec 19, 8:00 AM</div></div><span class="pill sched">Scheduled</span><span class="acts"><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></span></div>
+        </div>
+        <div class="list-group"><h3>Off <span class="n">2</span></h3>
+          <div class="ann is-off"><span class="toggle"></span><div class="grow"><div class="msg">Interviews moved to Room 3B today.</div><div class="meta">Posted Sep 9, 2026</div></div><span class="pill off">Off</span><span class="acts"><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></span></div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<div class="app mock" id="combo-open">
+  <aside class="sidebar"><div class="logo">Hyacinth</div><div class="nav"><a>Dashboard</a><a>Interviews</a><a>Hired</a><a class="on">Announcements</a><a>Visual Board</a><a>Settings</a><a>Help</a></div></aside>
+  <div class="main">
+    <div class="header"><b>Announcements</b><span>PHILIPPINE Dec 15, 12:50 AM · EASTERN Dec 14, 11:50 AM</span></div>
+    <div class="page">
+      <p class="subtitle">Messages that scroll across the banner on the TV board.</p>
+      <div class="a-top" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch">
+        <section class="card">
+          <div class="card-head"><span class="ico"><svg class="i"><use href="#megaphone"/></svg></span><div><h2>New announcement</h2><p>Shows on the TV as soon as you post it.</p></div></div>
+          <label class="field-label">Message</label>
+          <div class="textarea focus">Final interviews resume at 1:00 PM.</div>
+          <div class="count">36 / 120 · fits on one line</div>
+          <div class="row" style="margin-top:12px">
+            <span class="seg"><span class="on">Post now</span><span>Schedule</span></span>
+            <span class="grow"></span>
+            <span class="btn primary"><svg class="i"><use href="#send"/></svg>Post announcement</span>
+          </div>
+        </section>
+        <section class="card">
+          <div class="card-head"><span class="ico"><svg class="i"><use href="#tv"/></svg></span><div><h2>Preview</h2><p>The TV banner, with what you're typing.</p></div><span class="btn end"><svg class="i"><use href="#brush"/></svg>Banner style</span></div>
+          <div class="tv">
+            <div class="tv-label"><span>TV banner</span><span>1 of 3 · 7 s each</span></div>
+            <div class="banner"><span class="em">📢</span><span>Final interviews resume at 1:00 PM.<span class="caret"></span></span></div>
+            <div class="dots"><i class="on"></i><i></i><i></i></div>
+          </div>
+          <p class="small muted" style="margin:10px 0 0">Poppins Semibold · gold on maroon · 📢 · 7 s per message</p>
+        </section>
+      </div>
+      <section class="card">
+        <div class="card-head"><span class="ico"><svg class="i"><use href="#megaphone"/></svg></span><div><h2>All announcements</h2><p>Turn one off to take it off the TV without deleting it.</p></div></div>
+        <div class="tools"><div class="input search"><svg class="i"><use href="#search"/></svg><span class="grow muted">Search announcements</span></div><span class="seg"><span class="on">All 5</span><span>On the TV 2</span><span>Scheduled 1</span><span>Off 2</span></span></div>
+
+        <div class="list-group"><h3>On the TV now <span class="n">2</span></h3>
+          <div class="ann"><span class="toggle on" title="On the TV"></span><div class="grow"><div class="msg">Final interviews resume at 1:00 PM.</div><div class="meta">Posted Dec 14, 9:12 AM</div></div><span class="pill live">Live</span><span class="acts"><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></span></div>
+          <div class="ann"><span class="toggle on"></span><div class="grow"><div class="msg">Welcome to our new interns starting this week!</div><div class="meta">Posted Dec 12, 4:40 PM</div></div><span class="pill live">Live</span><span class="acts"><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></span></div>
+        </div>
+        <div class="list-group"><h3>Scheduled <span class="n">1</span></h3>
+          <div class="ann"><span class="toggle on"></span><div class="grow"><div class="msg">Office closes early on Friday for the holiday party.</div><div class="meta"><svg class="i" style="width:12px;height:12px;vertical-align:-2px"><use href="#cal"/></svg> Goes live Dec 19, 8:00 AM</div></div><span class="pill sched">Scheduled</span><span class="acts"><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></span></div>
+        </div>
+        <div class="list-group"><h3>Off <span class="n">2</span></h3>
+          <div class="ann is-off"><span class="toggle"></span><div class="grow"><div class="msg">Interviews moved to Room 3B today.</div><div class="meta">Posted Sep 9, 2026</div></div><span class="pill off">Off</span><span class="acts"><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></span></div>
+        </div>
+      </section>
+      <div class="scrim"></div>
+      <aside class="drawer">
+        <div class="card-head"><div><h2>Banner style</h2><p>Applies to every announcement.</p></div><span class="btn icon ghost end"><svg class="i"><use href="#x"/></svg></span></div>
+        <div class="tv" style="margin-bottom:14px"><div class="banner" style="font-size:17px"><span class="em" style="font-size:17px">📢</span>Final interviews resume at 1:00 PM.</div></div>
+        <div class="group"><div class="group-head"><svg class="i"><use href="#type"/></svg>Text<span class="chev"></span></div>
+          <div class="group-body">
+            <div class="ctl-grid"><div class="ctl"><label>Font</label><div class="select">Poppins</div></div><div class="ctl"><label>Weight</label><div class="select">Semibold</div></div><div class="ctl"><label>Letter case</label><div class="select">As typed</div></div><div class="ctl"><label>Shadow</label><div class="select">Soft</div></div></div>
+            <div class="ctl"><label>Size</label><div class="slider"><span class="track"><b style="width:28%"></b></span><span class="val">2.6</span></div></div>
+            <div class="ctl"><label>Letter spacing</label><div class="slider"><span class="track"><b style="width:12%"></b></span><span class="val">0.01em</span></div></div>
+            <div class="ctl"><label>Line height</label><div class="slider"><span class="track"><b style="width:45%"></b></span><span class="val">1.30</span></div></div>
+          </div></div>
+        <div class="group"><div class="group-head"><svg class="i"><use href="#palette"/></svg>Colours<span class="chev"></span></div>
+          <div class="group-body">
+            <div class="ctl"><label>Text colour</label><div class="swatches"><span class="sw on" style="background:#f0d689"></span><span class="sw" style="background:#fff"></span><span class="sw" style="background:#c62828"></span><span class="sw" style="background:#2e8be0"></span><span class="sw more"><svg class="i"><use href="#palette"/></svg></span></div></div>
+            <div class="ctl"><label>Banner background</label><div class="swatches"><span class="sw on" style="background:#2e0505"></span><span class="sw" style="background:#0f1f3d"></span><span class="sw" style="background:#0f2a1c"></span><span class="sw" style="background:#151515"></span><span class="sw more"><svg class="i"><use href="#palette"/></svg></span></div></div>
+          </div></div>
+        <div class="group"><div class="group-head"><svg class="i"><use href="#timer"/></svg>Icon &amp; timing<span class="chev"></span></div>
+          <div class="group-body">
+            <div class="ctl"><label>Icon</label><div class="row"><span class="toggle on"></span><span class="icons"><span class="on">📢</span><span>📣</span><span>🔔</span><span>⭐</span><span>🎉</span><span>⚠️</span></span></div></div>
+            <div class="ctl"><label>Seconds per message</label><div class="slider"><span class="track"><b style="width:20%"></b></span><span class="val">7 s</span></div></div>
+          </div></div>
+        <div class="drawer-foot"><span class="btn ghost"><svg class="i"><use href="#reset"/></svg>Reset</span><span class="btn primary">Done</span></div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- ============ A: COMPOSE + LIVE PREVIEW ============ -->
+<div class="app mock" id="compose">
+  <aside class="sidebar"><div class="logo">Hyacinth</div><div class="nav"><a>Dashboard</a><a>Interviews</a><a>Hired</a><a class="on">Announcements</a><a>Visual Board</a><a>Settings</a><a>Help</a></div></aside>
+  <div class="main">
+    <div class="header"><b>Announcements</b><span>PHILIPPINE Dec 15, 12:50 AM · EASTERN Dec 14, 11:50 AM</span></div>
+    <div class="page">
+      <p class="subtitle">Messages that scroll across the banner on the TV board.</p>
+
+      <div class="a-top">
+        <!-- left: write + style -->
+        <div>
+          <section class="card">
+            <div class="card-head"><span class="ico"><svg class="i"><use href="#megaphone"/></svg></span><div><h2>New announcement</h2><p>Shows on the TV as soon as you post it.</p></div></div>
+            <label class="field-label">Message</label>
+            <div class="textarea focus">Final interviews resume at 1:00 PM.</div>
+            <div class="count">36 / 120 · fits on one line</div>
+            <div class="row" style="margin-top:12px">
+              <span class="seg"><span class="on">Post now</span><span>Schedule</span></span>
+              <span class="grow"></span>
+              <span class="btn primary"><svg class="i"><use href="#send"/></svg>Post announcement</span>
+            </div>
+          </section>
+
+          <section class="card" style="margin-top:14px">
+            <div class="card-head"><span class="ico"><svg class="i"><use href="#brush"/></svg></span><div><h2>Banner style</h2><p>Applies to every announcement. Saved as you change it.</p></div><span class="btn ghost end"><svg class="i"><use href="#reset"/></svg>Reset</span></div>
+
+            <div class="group">
+              <div class="group-head"><svg class="i"><use href="#type"/></svg>Text<span class="sum">Poppins · Semibold · 2.6</span><span class="chev"></span></div>
+              <div class="group-body">
+                <div class="ctl-grid">
+                  <div class="ctl"><label>Font</label><div class="select">Poppins</div></div>
+                  <div class="ctl"><label>Weight</label><div class="select">Semibold</div></div>
+                  <div class="ctl"><label>Letter case</label><div class="select">As typed</div></div>
+                  <div class="ctl"><label>Shadow</label><div class="select">Soft</div></div>
+                </div>
+                <div class="ctl"><label>Size</label><div class="slider"><span class="track"><b style="width:28%"></b></span><span class="val">2.6</span></div></div>
+                <div class="ctl-grid">
+                  <div class="ctl"><label>Letter spacing</label><div class="slider"><span class="track"><b style="width:12%"></b></span><span class="val">0.01em</span></div></div>
+                  <div class="ctl"><label>Line height</label><div class="slider"><span class="track"><b style="width:45%"></b></span><span class="val">1.30</span></div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="group">
+              <div class="group-head"><svg class="i"><use href="#palette"/></svg>Colours<span class="sum">Gold on maroon</span><span class="chev"></span></div>
+              <div class="group-body">
+                <div class="ctl"><label>Text colour</label><div class="swatches"><span class="sw on" style="background:#f0d689"></span><span class="sw" style="background:#fff"></span><span class="sw" style="background:#c62828"></span><span class="sw" style="background:#2e8be0"></span><span class="sw" style="background:#8b5cf6"></span><span class="sw more"><svg class="i"><use href="#palette"/></svg></span></div></div>
+                <div class="ctl"><label>Banner background</label><div class="swatches"><span class="sw on" style="background:#2e0505"></span><span class="sw" style="background:#0f1f3d"></span><span class="sw" style="background:#0f2a1c"></span><span class="sw" style="background:#2a0f3a"></span><span class="sw" style="background:#151515"></span><span class="sw more"><svg class="i"><use href="#palette"/></svg></span></div></div>
+              </div>
+            </div>
+
+            <div class="group closed">
+              <div class="group-head"><svg class="i"><use href="#timer"/></svg>Icon &amp; timing<span class="sum">📢 · 7 s each</span><span class="chev"></span></div>
+            </div>
+          </section>
+        </div>
+
+        <!-- right: live preview -->
+        <div class="a-sticky">
+          <section class="card">
+            <div class="card-head"><span class="ico"><svg class="i"><use href="#tv"/></svg></span><div><h2>Preview</h2><p>How the banner looks on the TV, with what you're typing.</p></div></div>
+            <div class="tv">
+              <div class="tv-label"><span>TV banner</span><span>1 of 3 · 7 s each</span></div>
+              <div class="banner"><span class="em">📢</span><span>Final interviews resume at 1:00 PM.<span class="caret"></span></span></div>
+              <div class="dots"><i class="on"></i><i></i><i></i></div>
+            </div>
+            <p class="small muted" style="margin:10px 0 0">The dots are the messages on the TV now; the banner moves to the next one every 7 seconds.</p>
+          </section>
+        </div>
+      </div>
+
+      <section class="card">
+        <div class="card-head"><span class="ico"><svg class="i"><use href="#megaphone"/></svg></span><div><h2>All announcements</h2><p>Turn one off to take it off the TV without deleting it.</p></div></div>
+        <div class="tools"><div class="input search"><svg class="i"><use href="#search"/></svg><span class="grow muted">Search announcements</span></div><span class="seg"><span class="on">All 5</span><span>On the TV 2</span><span>Scheduled 1</span><span>Off 2</span></span></div>
+
+        <div class="list-group"><h3>On the TV now <span class="n">2</span></h3>
+          <div class="ann"><span class="toggle on" title="On the TV"></span><div class="grow"><div class="msg">Final interviews resume at 1:00 PM.</div><div class="meta">Posted Dec 14, 9:12 AM</div></div><span class="pill live">Live</span><span class="acts"><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></span></div>
+          <div class="ann"><span class="toggle on"></span><div class="grow"><div class="msg">Welcome to our new interns starting this week!</div><div class="meta">Posted Dec 12, 4:40 PM</div></div><span class="pill live">Live</span><span class="acts"><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></span></div>
+        </div>
+        <div class="list-group"><h3>Scheduled <span class="n">1</span></h3>
+          <div class="ann"><span class="toggle on"></span><div class="grow"><div class="msg">Office closes early on Friday for the holiday party.</div><div class="meta"><svg class="i" style="width:12px;height:12px;vertical-align:-2px"><use href="#cal"/></svg> Goes live Dec 19, 8:00 AM</div></div><span class="pill sched">Scheduled</span><span class="acts"><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></span></div>
+        </div>
+        <div class="list-group"><h3>Off <span class="n">2</span></h3>
+          <div class="ann is-off"><span class="toggle"></span><div class="grow"><div class="msg">Interviews moved to Room 3B today.</div><div class="meta">Posted Sep 9, 2026</div></div><span class="pill off">Off</span><span class="acts"><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></span></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- ============ B: SAME LAYOUT, POLISHED ============ -->
+<div class="app mock" id="polish">
+  <aside class="sidebar"><div class="logo">Hyacinth</div><div class="nav"><a>Dashboard</a><a>Interviews</a><a>Hired</a><a class="on">Announcements</a><a>Visual Board</a><a>Settings</a><a>Help</a></div></aside>
+  <div class="main">
+    <div class="header"><b>Announcements</b><span>PHILIPPINE Dec 15, 12:50 AM · EASTERN Dec 14, 11:50 AM</span></div>
+    <div class="page">
+      <p class="subtitle">Messages that scroll across the banner on the TV board.</p>
+      <div class="b-top">
+        <section class="card">
+          <div class="card-head"><span class="ico"><svg class="i"><use href="#megaphone"/></svg></span><div><h2>New announcement</h2><p>Shows on the TV as soon as you post it, unless you schedule it.</p></div></div>
+          <label class="field-label">Message</label>
+          <div class="textarea focus" style="flex:1">Final interviews resume at 1:00 PM.</div>
+          <div class="count">36 / 120</div>
+          <div class="row" style="margin-top:10px"><span class="check"></span><span class="grow"><b>Schedule for later</b><br><span class="small muted">Pick a date and time; it goes live then.</span></span></div>
+          <div class="row" style="margin-top:14px"><span class="btn primary"><svg class="i"><use href="#send"/></svg>Post announcement</span></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><span class="ico"><svg class="i"><use href="#brush"/></svg></span><div><h2>Banner style</h2><p>Applies to every announcement.</p></div><span class="btn ghost end"><svg class="i"><use href="#reset"/></svg>Reset</span></div>
+          <div class="banner" style="font-size:18px"><span class="em">📢</span>Final interviews resume at 1:00 PM.<span class="caret" style="height:18px"></span></div>
+          <p class="small muted" style="margin:6px 0 10px">Preview shows the message you're typing.</p>
+          <div class="b-sub">Text</div>
+          <div class="b-row"><div class="select" style="width:120px">Poppins</div><div class="select" style="width:110px">Semibold</div><div class="select" style="width:105px">As typed</div><div class="select" style="width:100px">Soft shadow</div></div>
+          <div class="ctl-grid" style="margin-top:10px">
+            <div class="ctl"><label>Size</label><div class="slider"><span class="track"><b style="width:28%"></b></span><span class="val">2.6</span></div></div>
+            <div class="ctl"><label>Letter spacing</label><div class="slider"><span class="track"><b style="width:12%"></b></span><span class="val">0.01em</span></div></div>
+            <div class="ctl"><label>Line height</label><div class="slider"><span class="track"><b style="width:45%"></b></span><span class="val">1.30</span></div></div>
+            <div class="ctl"><label>Seconds per message</label><div class="slider"><span class="track"><b style="width:20%"></b></span><span class="val">7 s</span></div></div>
+          </div>
+          <div class="b-sub" style="margin-top:12px">Colours &amp; icon</div>
+          <div class="b-row small muted">Text <span class="swatches"><span class="sw on" style="background:#f0d689"></span><span class="sw" style="background:#fff"></span><span class="sw" style="background:#c62828"></span><span class="sw more"><svg class="i"><use href="#palette"/></svg></span></span>
+            &nbsp; Background <span class="swatches"><span class="sw on" style="background:#2e0505"></span><span class="sw" style="background:#0f1f3d"></span><span class="sw" style="background:#151515"></span><span class="sw more"><svg class="i"><use href="#palette"/></svg></span></span>
+            &nbsp; Icon <span class="icons"><span class="on">📢</span><span>🔔</span><span>⭐</span></span></div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-head"><span class="ico"><svg class="i"><use href="#megaphone"/></svg></span><div><h2>Announcements</h2><p>Everything posted, newest first.</p></div><span class="end small muted">5 announcements · 2 on the TV</span></div>
+        <div class="tools"><div class="input search"><svg class="i"><use href="#search"/></svg><span class="grow muted">Search announcements</span></div></div>
+        <table>
+          <thead><tr><th>Message</th><th>Status</th><th>Posted</th><th>On the TV</th><th style="width:80px"></th></tr></thead>
+          <tbody>
+            <tr><td><b>Final interviews resume at 1:00 PM.</b></td><td><span class="pill live">Live</span></td><td class="muted">Dec 14, 9:12 AM</td><td><span class="toggle on"></span></td><td><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></td></tr>
+            <tr><td><b>Welcome to our new interns starting this week!</b></td><td><span class="pill live">Live</span></td><td class="muted">Dec 12, 4:40 PM</td><td><span class="toggle on"></span></td><td><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></td></tr>
+            <tr><td><b>Office closes early on Friday for the holiday party.</b></td><td><span class="pill sched">From Dec 19, 8:00 AM</span></td><td class="muted">Dec 14, 10:02 AM</td><td><span class="toggle on"></span></td><td><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></td></tr>
+            <tr><td class="muted">Interviews moved to Room 3B today.</td><td><span class="pill off">Off</span></td><td class="muted">Sep 9, 2026</td><td><span class="toggle"></span></td><td><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- ============ C: STYLE IN A DRAWER ============ -->
+<div class="app mock" id="drawer">
+  <aside class="sidebar"><div class="logo">Hyacinth</div><div class="nav"><a>Dashboard</a><a>Interviews</a><a>Hired</a><a class="on">Announcements</a><a>Visual Board</a><a>Settings</a><a>Help</a></div></aside>
+  <div class="main">
+    <div class="header"><b>Announcements</b><span>PHILIPPINE Dec 15, 12:50 AM · EASTERN Dec 14, 11:50 AM</span></div>
+    <div class="page">
+      <p class="subtitle">Messages that scroll across the banner on the TV board.</p>
+      <div class="c-top">
+        <section class="card">
+          <div class="card-head"><span class="ico"><svg class="i"><use href="#megaphone"/></svg></span><div><h2>Announcements</h2><p>2 on the TV now · 1 scheduled</p></div></div>
+          <div class="row" style="gap:8px;margin-bottom:14px">
+            <div class="textarea" style="min-height:40px;flex:1;padding:9px 12px" >Write an announcement…</div>
+            <span class="btn icon" title="Schedule"><svg class="i"><use href="#cal"/></svg></span>
+            <span class="btn primary">Post</span>
+          </div>
+          <div class="tools"><div class="input search"><svg class="i"><use href="#search"/></svg><span class="grow muted">Search</span></div><span class="seg"><span class="on">All</span><span>On the TV</span><span>Scheduled</span><span>Off</span></span></div>
+          <div class="ann"><svg class="i muted"><use href="#grip"/></svg><span class="toggle on"></span><div class="grow"><div class="msg">Final interviews resume at 1:00 PM.</div><div class="meta">Posted Dec 14, 9:12 AM</div></div><span class="pill live">Live</span><span class="acts"><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></span></div>
+          <div class="ann"><svg class="i muted"><use href="#grip"/></svg><span class="toggle on"></span><div class="grow"><div class="msg">Welcome to our new interns starting this week!</div><div class="meta">Posted Dec 12, 4:40 PM</div></div><span class="pill live">Live</span><span class="acts"><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></span></div>
+          <div class="ann"><svg class="i muted"><use href="#grip"/></svg><span class="toggle on"></span><div class="grow"><div class="msg">Office closes early on Friday for the holiday party.</div><div class="meta">Goes live Dec 19, 8:00 AM</div></div><span class="pill sched">Scheduled</span><span class="acts"><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></span></div>
+          <div class="ann is-off"><svg class="i muted"><use href="#grip"/></svg><span class="toggle"></span><div class="grow"><div class="msg">Interviews moved to Room 3B today.</div><div class="meta">Posted Sep 9, 2026</div></div><span class="pill off">Off</span><span class="acts"><span class="btn icon ghost"><svg class="i"><use href="#pencil"/></svg></span><span class="btn icon ghost danger"><svg class="i"><use href="#trash"/></svg></span></span></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><span class="ico"><svg class="i"><use href="#tv"/></svg></span><div><h2>On the TV</h2><p>The banner right now.</p></div></div>
+          <div class="mini-banner"><span>📢</span>Final interviews resume at 1:00 PM.</div>
+          <p class="small muted" style="margin:8px 0 14px">1 of 2 · next in 7 s</p>
+          <span class="btn" style="width:100%;justify-content:center"><svg class="i"><use href="#brush"/></svg>Banner style…</span>
+        </section>
+      </div>
+
+      <div class="scrim"></div>
+      <aside class="drawer">
+        <div class="card-head"><div><h2>Banner style</h2><p>Applies to every announcement.</p></div><span class="btn icon ghost end"><svg class="i"><use href="#x"/></svg></span></div>
+        <div class="tv" style="margin-bottom:14px"><div class="banner" style="font-size:17px"><span class="em" style="font-size:17px">📢</span>Final interviews resume at 1:00 PM.</div></div>
+        <div class="group"><div class="group-head"><svg class="i"><use href="#type"/></svg>Text<span class="chev"></span></div>
+          <div class="group-body">
+            <div class="ctl-grid"><div class="ctl"><label>Font</label><div class="select">Poppins</div></div><div class="ctl"><label>Weight</label><div class="select">Semibold</div></div><div class="ctl"><label>Letter case</label><div class="select">As typed</div></div><div class="ctl"><label>Shadow</label><div class="select">Soft</div></div></div>
+            <div class="ctl"><label>Size</label><div class="slider"><span class="track"><b style="width:28%"></b></span><span class="val">2.6</span></div></div>
+            <div class="ctl"><label>Letter spacing</label><div class="slider"><span class="track"><b style="width:12%"></b></span><span class="val">0.01em</span></div></div>
+            <div class="ctl"><label>Line height</label><div class="slider"><span class="track"><b style="width:45%"></b></span><span class="val">1.30</span></div></div>
+          </div></div>
+        <div class="group"><div class="group-head"><svg class="i"><use href="#palette"/></svg>Colours<span class="chev"></span></div>
+          <div class="group-body">
+            <div class="ctl"><label>Text colour</label><div class="swatches"><span class="sw on" style="background:#f0d689"></span><span class="sw" style="background:#fff"></span><span class="sw" style="background:#c62828"></span><span class="sw" style="background:#2e8be0"></span><span class="sw more"><svg class="i"><use href="#palette"/></svg></span></div></div>
+            <div class="ctl"><label>Banner background</label><div class="swatches"><span class="sw on" style="background:#2e0505"></span><span class="sw" style="background:#0f1f3d"></span><span class="sw" style="background:#0f2a1c"></span><span class="sw" style="background:#151515"></span><span class="sw more"><svg class="i"><use href="#palette"/></svg></span></div></div>
+          </div></div>
+        <div class="group"><div class="group-head"><svg class="i"><use href="#timer"/></svg>Icon &amp; timing<span class="chev"></span></div>
+          <div class="group-body">
+            <div class="ctl"><label>Icon</label><div class="row"><span class="toggle on"></span><span class="icons"><span class="on">📢</span><span>📣</span><span>🔔</span><span>⭐</span><span>🎉</span><span>⚠️</span></span></div></div>
+            <div class="ctl"><label>Seconds per message</label><div class="slider"><span class="track"><b style="width:20%"></b></span><span class="val">7 s</span></div></div>
+          </div></div>
+        <div class="drawer-foot"><span class="btn ghost"><svg class="i"><use href="#reset"/></svg>Reset</span><span class="btn primary">Done</span></div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<script>
+  const mark = () => { const h = location.hash || '#combo'; document.querySelectorAll('.switcher a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === h)); };
+  addEventListener('hashchange', mark); mark();
+  document.querySelectorAll('.group-head').forEach(h => h.onclick = () => h.parentElement.classList.toggle('closed'));
+</script>
+</body>
+</html>

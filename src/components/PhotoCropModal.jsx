@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Cropper from 'react-easy-crop';
 
 import { useToast } from './ToastProvider';
+import { useEscape } from '../lib/useEscape';
 
 export default function PhotoCropModal({
   imageSrc,
@@ -15,6 +16,7 @@ export default function PhotoCropModal({
   const [zoom, setZoom] = useState(1);
   const [croppedArea, setCroppedArea] = useState(null);
   const showToast = useToast();
+  useEscape(onClose);
 
   function handleSave() {
     if (!croppedArea) return;

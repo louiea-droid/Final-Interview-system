@@ -48,6 +48,19 @@ function Toast({ toast, onDismiss }) {
 
       <p className="toast-message">{toast.message}</p>
 
+      {toast.action && (
+        <button
+          type="button"
+          className="toast-action"
+          onClick={() => {
+            onDismiss(toast.id);
+            toast.action.onClick();
+          }}
+        >
+          {toast.action.label}
+        </button>
+      )}
+
       <button
         type="button"
         className="toast-close"
@@ -134,7 +147,7 @@ export function ToastProvider({ children }) {
       const id = nextId.current++;
 
       setToasts((current) =>
-        [{ id, message, variant, duration, leaving: false }, ...current].slice(
+        [{ id, message, variant, duration, action: options.action, leaving: false }, ...current].slice(
           0,
           MAX_VISIBLE
         )
@@ -232,6 +245,7 @@ export function ToastProvider({ children }) {
  *   showToast('Saved', 'success')
  *   showToast.error(error.message)
  *   showToast.loading('Working...', { duration: Infinity })
+ *   showToast.info('Deleted.', { action: { label: 'Undo', onClick } })
  *
  * Returns the toast's id, which `showToast.dismiss(id)` takes.
  */

@@ -12,11 +12,13 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
+  Search,
   Settings,
   Sun,
 } from 'lucide-react';
 
 import AdminSignOutButton from '../components/AdminSignOutButton';
+import CommandPalette from '../components/CommandPalette';
 import { formatCurrentTime } from '../lib/adminTime';
 import { useHeaderClocks } from '../lib/headerClocks';
 
@@ -301,6 +303,17 @@ export default function AdminProtectedLayout() {
 
           <div className="admin-header-right">
 
+            <button
+              type="button"
+              className="command-palette-trigger"
+              onClick={() => window.dispatchEvent(new Event('open-command-palette'))}
+              aria-label="Search (Ctrl+K)"
+            >
+              <Search size={13} aria-hidden="true" />
+              <span>Search</span>
+              <kbd>Ctrl K</kbd>
+            </button>
+
             <div className="timezone-clocks" aria-label="Current time">
               {clocks.map((clock, i) => (
                 <Fragment key={i}>
@@ -320,6 +333,8 @@ export default function AdminProtectedLayout() {
         </header>
 
         <Suspense fallback={null}><Outlet /></Suspense>
+
+        <CommandPalette lightMode={lightMode} onToggleTheme={() => applyTheme(!lightMode)} />
 
       </main>
     </div>

@@ -1,0 +1,93 @@
+<style>
+  .phones { display:flex; gap:28px; flex-wrap:wrap; justify-content:center; }
+  .phone { width:280px; border-radius:30px; background:#0f0b0e; border:8px solid #2a2328; color:#eee; font-family:Inter,system-ui,sans-serif; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,.35); }
+  .scr { padding:18px 16px 20px; min-height:540px; display:flex; flex-direction:column; gap:10px; background:radial-gradient(120% 60% at 50% 0%, #3a2140 0%, #0f0b0e 60%); }
+  .brand { text-align:center; font-size:11px; letter-spacing:.2em; color:#d8b25c; text-transform:uppercase; }
+  .ttl { text-align:center; font-size:18px; font-weight:700; margin:0; }
+  .sub { text-align:center; font-size:11px; color:#a99; margin:-4px 0 4px; }
+  .lbl { font-size:10px; color:#a99; font-weight:600; margin-bottom:-6px; }
+  .in { background:#1d171b; border:1px solid #3a3036; border-radius:8px; padding:9px 10px; font-size:12px; color:#eee; }
+  .in.ph { color:#776a70; }
+  .drop { border:1.5px dashed #d8b25c88; border-radius:12px; padding:16px; text-align:center; font-size:12px; color:#d8b25c; background:#d8b25c0d; }
+  .btn { background:#d8b25c; color:#1a1208; font-weight:700; text-align:center; border-radius:10px; padding:11px; font-size:13px; margin-top:auto; }
+  .ghost { border:1px solid #3a3036; border-radius:8px; padding:8px; text-align:center; font-size:11px; color:#ccc; }
+  .photo { height:120px; border-radius:12px; background:linear-gradient(160deg,#6b5a63,#2b2328); display:flex; align-items:end; justify-content:center; font-size:10px; color:#ddd; padding:6px; }
+  .card { display:flex; gap:8px; background:#1a1418; border:1px solid #33292f; border-radius:10px; padding:7px; }
+  .th { width:46px; height:56px; border-radius:7px; background:linear-gradient(160deg,#6b5a63,#2b2328); flex:none; }
+  .cf { flex:1; display:flex; flex-direction:column; gap:4px; }
+  .cf .in { padding:5px 7px; font-size:10.5px; }
+  .x { color:#887; font-size:12px; }
+  .warn { border-color:#c9773f; }
+  .note { font-size:10px; color:#d8b25c; }
+  .seg { display:flex; background:#1d171b; border-radius:9px; padding:3px; font-size:11px; }
+  .seg div { flex:1; text-align:center; padding:7px; border-radius:7px; color:#aaa; }
+  .seg .on { background:#d8b25c; color:#1a1208; font-weight:700; }
+</style>
+
+<h2>Upload page: which layout?</h2>
+<p class="subtitle">Phone-sized, dark and gold like the board. One link for everyone; the interview date is picked on the page. Click the one that feels right (you can mix ideas in the terminal).</p>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content"><h3>One form, add more below</h3><p>Built for a candidate sending their own photo. Staff tap "+ Add another" for each extra person. Simplest; slow for 20 photos.</p></div>
+  </div>
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content"><h3>Date once, then a list of photo cards (my pick)</h3><p>Pick the date, choose one or many photos; each becomes a small card with name and course read from the file name. Works the same for 1 or 30.</p></div>
+  </div>
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content"><h3>Ask first: "Just me" or "Several people"</h3><p>A switch at the top shows layout A or B. Clearest for each group, but two screens to build and explain.</p></div>
+  </div>
+</div>
+
+<div class="phones" style="margin-top:22px">
+  <!-- A -->
+  <div>
+    <p class="label" style="text-align:center">A · one form</p>
+    <div class="phone"><div class="scr">
+      <div class="brand">Hyacinth</div>
+      <p class="ttl">Send your photo</p>
+      <p class="sub">For the final interview board</p>
+      <div class="photo">tap to change photo</div>
+      <div class="lbl">Full name</div><div class="in">GELEN A. REVILLA</div>
+      <div class="lbl">Course</div><div class="in">BS SECONDARY EDUCATION</div>
+      <div class="lbl">Interview date</div><div class="in">Wed, Dec 3, 2026</div>
+      <div class="ghost">+ Add another person</div>
+      <div class="btn">Send photo</div>
+    </div></div>
+  </div>
+
+  <!-- B -->
+  <div>
+    <p class="label" style="text-align:center">B · date once + photo cards</p>
+    <div class="phone"><div class="scr">
+      <div class="brand">Hyacinth</div>
+      <p class="ttl">Send candidate photos</p>
+      <p class="sub">Tip: name files "NAME&nbsp;&nbsp;COURSE" to skip typing</p>
+      <div class="lbl">Interview date</div><div class="in">Wed, Dec 3, 2026</div>
+      <div class="drop">＋ Choose photos<br><span style="color:#a99;font-size:10px">one or many · PNG, JPG, WEBP</span></div>
+      <div class="card"><div class="th"></div><div class="cf"><div class="in">GELEN A. REVILLA</div><div class="in">BS SECONDARY EDUCATION</div></div><span class="x">✕</span></div>
+      <div class="card"><div class="th"></div><div class="cf"><div class="in">JUAN DELA CRUZ</div><div class="in">BS NURSING</div></div><span class="x">✕</span></div>
+      <div class="card"><div class="th"></div><div class="cf"><div class="in ph warn">Full name needed</div><div class="in ph">Course</div></div><span class="x">✕</span></div>
+      <div class="note">IMG_2041.jpg: type the name</div>
+      <div class="btn">Send 3 photos</div>
+    </div></div>
+  </div>
+
+  <!-- C -->
+  <div>
+    <p class="label" style="text-align:center">C · choose who first</p>
+    <div class="phone"><div class="scr">
+      <div class="brand">Hyacinth</div>
+      <p class="ttl">Send photos</p>
+      <div class="seg"><div class="on">Just me</div><div>Several people</div></div>
+      <div class="photo">tap to choose your photo</div>
+      <div class="lbl">Full name</div><div class="in ph">Your full name</div>
+      <div class="lbl">Course</div><div class="in ph">Your course</div>
+      <div class="lbl">Interview date</div><div class="in ph">Pick a date</div>
+      <div class="btn">Send photo</div>
+    </div></div>
+  </div>
+</div>

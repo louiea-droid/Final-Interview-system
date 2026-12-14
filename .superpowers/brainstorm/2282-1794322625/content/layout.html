@@ -1,0 +1,141 @@
+<style>
+  .vb, .mini { --bg:#1b1b1b; --panel:#242424; --line:#3a3a3a; --text:#e8e8e8; --dim:#9a9a9a; --red:#8f1414; --gold:#e4b84d;
+        background:var(--bg); color:var(--text); font:12px/1.4 system-ui, sans-serif; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .vb * { box-sizing:border-box; }
+  .row { display:flex; align-items:center; gap:6px; }
+  .bar { height:42px; padding:0 10px; border-bottom:1px solid var(--line); background:var(--panel); }
+  .btn { padding:4px 9px; border:1px solid var(--line); border-radius:4px; color:var(--text); white-space:nowrap; }
+  .btn.on { background:#4a1515; border-color:#7a2020; color:#ffb3b3; }
+  .btn.pub { background:var(--red); border-color:var(--red); font-weight:600; }
+  .sep { width:1px; height:20px; background:var(--line); margin:0 4px; }
+  .grow { flex:1; }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--gold); display:inline-block; }
+  .body { display:grid; grid-template-columns:58px 170px 1fr 220px; height:470px; }
+  .rail { border-right:1px solid var(--line); padding:8px 4px; display:flex; flex-direction:column; gap:10px; align-items:center; color:var(--dim); font-size:10px; }
+  .rail div { text-align:center; padding:6px 2px; width:100%; border-radius:4px; }
+  .rail .act { background:#4a1515; color:#ffb3b3; }
+  .rail .new { color:var(--gold); }
+  .list { border-right:1px solid var(--line); padding:10px; }
+  .h { font-size:10px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); margin:4px 0 6px; }
+  .tile { display:inline-flex; width:66px; height:46px; margin:0 4px 4px 0; border:1px solid var(--line); border-radius:4px; align-items:center; justify-content:center; font-size:10px; color:var(--dim); }
+  .layer { padding:5px 6px; border-radius:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .layer.sel { background:#4a1515; color:#ffb3b3; }
+  .stage { position:relative; display:flex; align-items:center; justify-content:center; padding:22px 14px 14px 22px; }
+  .ruler-x { position:absolute; left:22px; right:14px; top:4px; height:14px; border-bottom:1px solid var(--line);
+             background:repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 24px); opacity:.8; }
+  .ruler-y { position:absolute; top:22px; bottom:14px; left:4px; width:14px; border-right:1px solid var(--line);
+             background:repeating-linear-gradient(0deg, var(--line) 0 1px, transparent 1px 24px); opacity:.8; }
+  .board { position:relative; height:100%; max-width:100%; aspect-ratio:16/9; background:linear-gradient(135deg,#3a0808,#160404); border:1px solid #5a2020; border-radius:3px; }
+  .zone { position:absolute; border:1px solid rgba(228,184,77,.5); border-radius:3px; color:rgba(228,184,77,.8); font-size:10px; padding:3px; }
+  .heading { right:3%; top:5%; width:24%; height:12%; border:1px dashed #6ea8fe; color:var(--gold); font-weight:800; text-align:center; font-size:12px; }
+  .float { position:absolute; right:4%; top:-4%; transform:translateY(-100%); background:#111; border:1px solid var(--line); border-radius:5px; padding:3px 5px; display:flex; gap:6px; color:var(--dim); font-size:11px; }
+  .props { border-left:1px solid var(--line); padding:10px; overflow:hidden; }
+  .sec { border:1px solid var(--line); border-radius:4px; margin-bottom:6px; }
+  .sec > b { display:flex; justify-content:space-between; padding:6px 8px; font-weight:600; }
+  .sec > div { padding:0 8px 8px; color:var(--dim); }
+  .field { height:22px; border:1px solid var(--line); border-radius:3px; margin-top:4px; padding:3px 6px; color:var(--text); }
+  .num { display:inline-flex; width:18px; height:18px; border-radius:50%; background:var(--gold); color:#000; font-weight:700; font-size:11px; align-items:center; justify-content:center; flex:none; }
+  .callouts { display:grid; grid-template-columns:1fr 1fr; gap:6px 18px; margin-top:14px; }
+  .callouts div { display:flex; gap:8px; align-items:flex-start; }
+  .mini { display:flex; gap:14px; margin-top:16px; align-items:flex-start; padding:12px; border-radius:8px; background:var(--bg); color:var(--text); font:12px/1.4 system-ui, sans-serif; }
+  .mini * { box-sizing:border-box; }
+  .mini .props { border:1px solid var(--line); border-radius:6px; width:220px; height:auto; background:var(--bg); color:var(--text); font:12px/1.4 system-ui, sans-serif; }
+</style>
+
+<h2>Visual Board editor: proposed layout</h2>
+<p class="subtitle">A wireframe, not the final look. The gold numbers match the seven changes listed below it. Rulers and the Icons tab are drawn in too, so you can see where those Batch 3 pieces would go.</p>
+
+<div class="vb">
+  <!-- 1 + 6: one bar instead of three -->
+  <div class="row bar">
+    <span class="num">1</span>
+    <span class="btn">↶</span><span class="btn">↷</span>
+    <span class="sep"></span>
+    <span class="btn">−</span><span>100%</span><span class="btn">+</span><span class="btn">Fit</span>
+    <span class="sep"></span>
+    <span class="btn">Grid</span><span class="btn on">Snap</span><span class="btn on">Rulers</span><span class="btn">Box select</span>
+    <span class="btn">Focus</span><span class="btn">Fullscreen</span>
+    <span class="grow"></span>
+    <span class="num">6</span>
+    <span class="btn">Templates ▾</span>
+    <span class="btn">⋯</span>
+    <span class="sep"></span>
+    <span class="btn">Preview</span><span class="btn">Export PNG</span><span class="btn">History</span>
+    <span class="btn pub"><span class="dot"></span>&nbsp;Publish</span>
+  </div>
+
+  <div class="body">
+    <div class="rail">
+      <div>Shapes</div>
+      <div>Text</div>
+      <div>Brand</div>
+      <div>Uploads</div>
+      <div class="new">Icons</div>
+      <div class="act">Layers</div>
+    </div>
+
+    <!-- 3 + 4: layers with real names, the only list -->
+    <div class="list">
+      <div class="row"><span class="num">3</span><span class="num">4</span><span class="h" style="margin:0">Layers</span></div>
+      <div style="margin-top:8px">
+        <div class="layer sel">T&nbsp; Final Interview Applicants</div>
+        <div class="layer">T&nbsp; Our Brands</div>
+        <div class="layer">T&nbsp; Industries We Serve</div>
+        <div class="layer">T&nbsp; Best of Luck!</div>
+        <div class="layer">▣&nbsp; Candidate board</div>
+        <div class="layer">▤&nbsp; Announcements</div>
+        <div class="layer">◻&nbsp; Box · gold border</div>
+        <div class="layer">⌗&nbsp; Photo frame · 2 photos</div>
+        <div class="layer">✦&nbsp; Logo</div>
+      </div>
+      <p style="color:var(--dim);font-size:10px;margin-top:10px">The other tabs only add things. This is the one place to find, lock, hide or reorder them.</p>
+    </div>
+
+    <!-- 2 (bigger canvas) + 7 (floating align bar) -->
+    <div class="stage">
+      <div class="ruler-x"></div><div class="ruler-y"></div>
+      <div class="board">
+        <div class="zone" style="left:2%;top:6%;width:17%;height:88%">Brands / industries</div>
+        <div class="zone" style="left:22%;top:12%;width:47%;height:46%">Video</div>
+        <div class="zone" style="left:22%;top:62%;width:47%;height:30%">Announcements</div>
+        <div class="zone" style="left:72%;top:20%;width:25%;height:72%">Candidates</div>
+        <div class="zone heading">FINAL INTERVIEW<br>APPLICANTS
+          <div class="float"><span class="num" style="width:15px;height:15px;font-size:9px">7</span>⫷ ⫿ ⫸ │ ⊤ ⊥ │ ⧉ 🔒 ⋯</div>
+        </div>
+      </div>
+      <span class="num" style="position:absolute;left:30px;bottom:20px">2</span>
+    </div>
+
+    <!-- 5: grouped sections -->
+    <div class="props">
+      <div class="row" style="margin-bottom:8px"><span class="num">5</span><b>Text</b></div>
+      <div class="field">Final Interview Applicants</div>
+      <div style="height:8px"></div>
+      <div class="sec"><b>Font <span>▾</span></b><div>Poppins · Heavy · UPPERCASE<div class="field">Size 34</div></div></div>
+      <div class="sec"><b>Color <span>▸</span></b></div>
+      <div class="sec"><b>Spacing &amp; alignment <span>▸</span></b></div>
+      <div class="sec"><b>Effects <span>▸</span></b></div>
+      <div class="sec"><b>Animation <span>▸</span></b></div>
+      <div class="sec"><b>Position &amp; size <span>▸</span></b></div>
+    </div>
+  </div>
+</div>
+
+<div class="mini">
+  <div class="props">
+    <div class="row" style="margin-bottom:8px"><span class="num">2</span><b>Board</b><span style="color:var(--dim)">(nothing selected)</span></div>
+    <div class="sec"><b>Background <span>▾</span></b><div>Video · cloud loop<div class="field">Change…</div></div></div>
+    <div class="sec"><b>Candidate cards <span>▸</span></b></div>
+    <div class="sec"><b>Announcement strip <span>▸</span></b></div>
+    <div class="sec"><b>Board title &amp; speed <span>▸</span></b></div>
+  </div>
+  <div class="callouts" style="flex:1;margin-top:0">
+    <div><span class="num">1</span><span>One bar replaces the page card and the toolbar. "Unpublished changes" becomes a dot on Publish. The app bar with the clocks stays.</span></div>
+    <div><span class="num">2</span><span>The canvas gets the room that frees up. With nothing selected, the right panel shows board-wide settings (left).</span></div>
+    <div><span class="num">3</span><span>Layers are named after their content: the text itself, or "Box · gold border".</span></div>
+    <div><span class="num">4</span><span>One list. The Shapes, Text, Brand, Uploads and Icons tabs only add things.</span></div>
+    <div><span class="num">5</span><span>Settings fold into sections, and the one you used last stays open.</span></div>
+    <div><span class="num">6</span><span>Board actions sit together on the right. Templates get one menu, and Reset moves into ⋯.</span></div>
+    <div><span class="num">7</span><span>Align, duplicate and lock float just above the selection.</span></div>
+  </div>
+</div>

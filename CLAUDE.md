@@ -672,3 +672,75 @@ Spec `docs/superpowers/specs/2026-12-07-hired-interns-welcome-board-design.md`, 
   `look`: card sizes + `frameColor`), `entranceStyle` (`card-enter-*` keyframes in globals.css). Box options on
   `layout.candidates`: `cardOrder`, `showMore`, `recentre`, `departmentColors` (bar uses the Settings department
   colours, both modes, Welcome only in the UI), `entrance`. Not verified on the TV: entrance and recentre (needs a real save).
+
+## Session of 2026-12-14: upgrades Batch A, Interviews page (built, uncommitted)
+The user picked a list of upgrades, to be done batch by batch: A Interviews (done), B admin-wide polish
+(dashboard numbers, Ctrl+K palette, loading/empty states, consistency pass), C board/editor (reconnecting
+dot, copy elements to the other board, preview a date), D auto Keep original for transparent PNGs.
+Skipped by the user: scheduled TV board switching, Wake Lock/auto-reload. Already existed: rotating and
+scheduled announcements, saved templates.
+- **Bulk actions:** row checkboxes (`.row-check`, shares the Settings checkbox look) plus a per-date
+  select-all; a fixed `.bulk-bar` (sibling of `.candidates-page`, whose animation would trap `fixed`):
+  Set status (hired rows skipped, `statusTargets` in `src/lib/bulkActions.js`), Move to date, Show/Hide
+  on board, Delete. `updateCandidates(ids, values)` is the one write path.
+- **Undo:** delete has no confirm popup; the toast has Undo (`action` option on `showToast`) which calls
+  `restoreRows` in firebaseBackend.js (setDoc under the original ids, so card-slot pins survive).
+- **Calendar:** `InterviewCalendar.jsx` (List/Calendar switch, Manila "today" via `nowKey`); reuses
+  DateField's exported `buildCalendarGrid`. Clicking a day filters the list to it.
+- **Phone (≤620px):** two-line rows, no drag grip, bar spans the bottom.
+- Not verified: any real write (delete/undo/status/move); the auto-mode classifier also blocks clicking Delete
+  on real rows in the browser. The Playwright window here runs at 80% zoom (dpr 0.8); use device-scale screenshots.
+
+## Session of 2026-12-14 (later): upgrades Batches B, C, D + bulk Mark as hired (built, uncommitted)
+- **Bulk Mark as hired** (user's request): the Interviews bar opens HireDialog with `candidates` (array; skips
+  people already hired). HireDialog writes one `hirePatch` per person and calls `onSaved(Map id -> patch)`.
+  The bar was wrapping because `left: 50%` caps a fixed element at half the window; it's centred with
+  `left: 0; right: 0; width: max-content; margin: auto` now.
+- **D, cut-out PNGs:** `runRemovals` checks PNG/WEBP first (`looksCutOut` in AdminHistory, `isCutOut` /
+  `markCutOut` in photoReview.js, 5% clear pixels); a cut-out skips removal and opens with Keep original
+  ticked, status 'ready'. A retry after a failure skips the check.
+- **B:**
+  - Dashboard: `HiringCard.jsx` (hires per start month, last 6; top 6 departments; bar lists, one hue,
+    counts as text) and "N interviews this week (Mon-Sun)" on the Total card. Helpers + test:
+    `src/lib/dashboardStats.js`.
+  - Ctrl+K: `CommandPalette.jsx` (native <dialog> in AdminLayout; pages, actions, candidate names fetched on
+    open). Header "Search" button fires `open-command-palette`. Interviews reads `?q=` and `?add=1`.
+  - `SkeletonRows.jsx` on Interviews, Hired, Dashboard; empty states offer a next step.
+  - Consistency: `src/lib/useEscape.js` on the crop popup, announcement delete confirm, editor template and
+    History popups (left off forms with typed work on purpose); dialog roles on several forms.
+- **C:**
+  - Copy across boards: the editor clipboard lives in `AdminVisualBoard` (parent of `<BoardEditor key>`), so
+    Ctrl+C, switch board, Ctrl+V works; 'card' slots don't paste onto the Candidate board.
+  - View > Preview a date (Today / Tomorrow / Next interview day or start date): `previewDate` feeds the
+    canvas's candidate filters as "<date> 00:00"; gold `.vb-preview-badge` on the canvas. `addDays` in
+    candidateVisibility.js. BarMenu check items take `disabled`.
+  - /visual: offline dot (navigator.onLine), not in the preview embed or export.
+- Not verified: any real write (bulk hire, delete/undo, paste into a draft).
+
+### Settings page redesign: card grid (built 2026-12-14, uncommitted)
+Spec `docs/superpowers/specs/2026-12-14-settings-ui-design.md`; the user picked mockup C (card grid) from
+`.superpowers/brainstorm/settings-mockups/index.html`. `.settings-grid` (2 columns, `wide` cards span both):
+TV board (BoardStatusPanel is now one card per board, "Show on TV" replaces the radio buttons, `onShow`) |
+Upload link + Header clocks | Departments (3 columns, the name box wears the tag colours, filter over 12;
+`DepartmentRow` replaced `DepartmentColors`) | Backups + Account. Help text updated. Checked in the browser
+(dark + light); not verified: a real "Show on TV" click (throwaway account can't write).
+
+### Announcements page redesign (built 2026-12-14, uncommitted)
+The user picked "A+C" from `.superpowers/brainstorm/announcements-mockups/index.html`. Top row: New announcement
+(Post now | Schedule switch, count / 240) + Preview (the real banner on a TV backdrop, shows what you type).
+"Banner style" opens `AnnouncementStyleDrawer.jsx` (native <dialog> pinned right, rendered in place; <details>
+groups Text / Colours / Icon & timing; "more colours" opens FillEditor inline, no portal). The list is grouped
+On the TV now / Scheduled / Off (`statusOf`) with filter chips; the old toolbar CSS is gone (`.ann-*` now).
+Help text updated. Not verified: a real post/toggle/style save (throwaway account can't write).
+
+### Dashboard redesign, layout A "today first" (built 2026-12-14, uncommitted)
+Mockups `.superpowers/brainstorm/dashboard-mockups/index.html` (user picked A). Greeting + quick actions (Add
+candidate, Post announcement, Open the TV); 4 KPI tiles (`Kpi`); left column Today's interviews (list rows, drag to
+reorder, status pill, show/hide switch), Interview schedule chart (softer red #c4413c), Hiring (`HiringCard` now
+renders only its body); right column On the TV (iframe preview, Edit/Open, "Switch the TV to ..." saves
+`settings/board.liveBoard`) and Announcements (Now / Coming up). Shared `DashCard` wrapper; `.dash-*` CSS. The old
+`.metric-*`, `.upcoming-announcement*`, `.visual-preview-card/...`, `.live-dot` CSS was deleted (no longer used).
+Not verified: the TV switch save and a list with real rows today (throwaway account; nobody booked today).
+- Fills the window (user: "leave no empty"): `.dash-page` flex column, both columns stretch; `DashCard grow` cards
+  (Interview schedule, Announcements) take the spare height. The chart measures its box (svg absolute inside
+  `.interview-chart-figure`, min 158 px) so it grows and shrinks without feeding back into its own height.

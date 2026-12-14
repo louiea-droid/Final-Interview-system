@@ -151,6 +151,19 @@ export default function DisplayPage({ usePublished = true }) {
    */
   const [boardSettings, setBoardSettings] = useState(DEFAULT_BOARD_SETTINGS);
 
+  // ponytail: the browser's online flag misses Wi-Fi that's up with no internet; Firestore's
+  // snapshot metadata (fromCache) would catch that if it ever matters
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const sync = () => setOnline(navigator.onLine);
+    window.addEventListener('online', sync);
+    window.addEventListener('offline', sync);
+    return () => {
+      window.removeEventListener('online', sync);
+      window.removeEventListener('offline', sync);
+    };
+  }, []);
+
   useEffect(() => subscribeBoardSettings(setBoardSettings), []);
 
   /* /visual shows whichever board the admin chose; the draft preview and the
@@ -676,6 +689,20 @@ export default function DisplayPage({ usePublished = true }) {
       />
 
       <FullscreenSwitch />
+
+      {/*
+        Offline: the board keeps showing its last data (Firestore keeps a copy),
+        and a small dim dot in the corner says it is waiting to reconnect -
+        enough for an admin walking past, nothing a visitor would read into.
+      */}
+      {!online && !isExport && !isPreviewEmbed && (
+        <span
+          className="pointer-events-none absolute bottom-3 right-3 z-[60] h-2.5 w-2.5 animate-pulse rounded-full bg-[#d7b75b]/70 motion-reduce:animate-none"
+          role="status"
+          aria-label="Offline - reconnecting"
+          title="Offline - reconnecting"
+        />
+      )}
 
       {/*
         A permanent, impossible-to-miss label while this is the draft

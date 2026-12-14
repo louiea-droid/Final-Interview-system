@@ -1,0 +1,137 @@
+<style>
+  .m { --bg:#171717; --panel:#1f1f1f; --line:#333; --text:#e8e8e8; --dim:#9a9a9a; --red:#8f1414; --redt:#d45d59; --gold:#e4b84d;
+       background:var(--bg); color:var(--text); font:12px/1.45 system-ui, sans-serif; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .m * { box-sizing:border-box; }
+  .row { display:flex; align-items:center; gap:8px; }
+  .btn { padding:6px 11px; border:1px solid var(--line); border-radius:6px; background:#262626; color:var(--text); white-space:nowrap; }
+  .btn.sm { padding:3px 9px; font-size:11px; }
+  .btn.on { border-color:rgba(212,93,89,.6); background:rgba(212,93,89,.16); color:var(--redt); }
+  .btn.pri { background:var(--red); border-color:var(--red); font-weight:600; }
+  .top { padding:12px 14px; border-bottom:1px solid var(--line); }
+  .prog { width:260px; height:6px; border-radius:3px; background:#333; overflow:hidden; } .prog i { display:block; height:100%; width:100%; background:var(--redt); }
+  .body { display:grid; grid-template-columns:180px 1fr 230px; min-height:430px; }
+  .list { border-right:1px solid var(--line); padding:8px; }
+  .item { display:flex; gap:8px; align-items:center; padding:6px; border-radius:6px; } .item.sel { background:rgba(212,93,89,.16); }
+  .thumb { width:38px; height:38px; border-radius:6px; background:#555; flex:none; overflow:hidden; }
+  .stage { padding:10px 12px; }
+  .tabs { display:flex; gap:4px; margin-bottom:8px; }
+  .tab { padding:6px 14px; border-radius:6px 6px 0 0; border:1px solid var(--line); border-bottom:0; color:var(--dim); background:#1b1b1b; }
+  .tab.on { color:var(--text); background:#262626; font-weight:600; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .pane { border:1px solid var(--line); border-radius:8px; overflow:hidden; position:relative; }
+  .pane h4 { margin:0; padding:5px 9px; font-size:11px; color:var(--dim); border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; font-weight:500; }
+  .img { height:300px; position:relative; overflow:hidden; display:flex; align-items:flex-end; justify-content:center; }
+  .zoombar { display:flex; align-items:center; gap:4px; margin-top:8px; }
+  .tools { border-left:1px solid var(--line); padding:12px; display:flex; flex-direction:column; gap:10px; }
+  .tools h5 { margin:0; font-size:12px; display:flex; justify-content:space-between; }
+  .tools h5 span { color:var(--dim); font-weight:500; }
+  .slider { height:4px; border-radius:2px; background:#555; position:relative; margin:6px 0; }
+  .slider::before { content:''; position:absolute; left:0; top:0; bottom:0; width:var(--v); background:var(--redt); border-radius:2px; }
+  .slider i { position:absolute; top:-5px; left:calc(var(--v) - 7px); width:14px; height:14px; border-radius:50%; background:var(--redt); }
+  .foot { padding:10px 14px; border-top:1px solid var(--line); display:flex; justify-content:flex-end; gap:8px; align-items:center; }
+  .num { display:inline-flex; width:18px; height:18px; border-radius:50%; background:var(--gold); color:#000; font-weight:700; font-size:11px; align-items:center; justify-content:center; flex:none; }
+  .label { color:var(--gold); font-weight:700; margin:22px 0 8px; font-size:13px; }
+  .legend { display:grid; grid-template-columns:1fr 1fr; gap:6px 18px; margin-top:12px; font-size:12.5px; } .legend div { display:flex; gap:8px; }
+  .mini { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .cursor { position:absolute; width:46px; height:46px; border-radius:50%; border:1.5px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.7), inset 0 0 0 1px rgba(0,0,0,.7); left:58%; top:18%; }
+  .cropbox { position:absolute; left:16%; top:6%; width:68%; aspect-ratio:1; border:2px solid #fff; box-shadow:0 0 0 999px rgba(0,0,0,.55); }
+  .cropbox::before, .cropbox::after { content:''; position:absolute; inset:33.3% 0; border-top:1px solid rgba(255,255,255,.45); border-bottom:1px solid rgba(255,255,255,.45); }
+</style>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="who" viewBox="0 0 200 240">
+    <path d="M30 240 C30 175 62 150 100 150 C138 150 170 175 170 240 Z" fill="#5c5f62" />
+    <path d="M78 150 L100 178 L122 150 Z" fill="#e9e4dc" />
+    <ellipse cx="100" cy="92" rx="46" ry="56" fill="#d1a27f" />
+    <path d="M54 82 C52 30 148 30 146 82 C134 58 66 58 54 82 Z" fill="#2a1d15" />
+    <path d="M118 36 C126 22 136 26 132 40" stroke="#3a2a20" stroke-width="4" fill="none" />
+  </symbol>
+</defs></svg>
+
+<h2>Edit photos: the full editor</h2>
+<p class="subtitle">A wireframe in the editor's dark style. The gold numbers match the notes below. Crop and Adjust are drawn smaller under the main view.</p>
+
+<div class="m">
+  <div class="row top">
+    <b style="font-size:14px">Edit photos</b><div class="prog"><i></i></div><span style="color:var(--dim)">2 of 2 processed</span>
+    <span style="flex:1"></span><span class="btn sm">✕</span>
+  </div>
+  <div class="body">
+    <div class="list">
+      <div class="item sel"><div class="thumb" style="background:#0b0102"><svg width="38" height="38"><use href="#who" /></svg></div><div><b>Candidate 1</b><br><span style="color:var(--gold);font-size:11px">Ready to check</span></div></div>
+      <div class="item"><div class="thumb" style="background:#0b0102"><svg width="38" height="38"><use href="#who" /></svg></div><div><b>Candidate 2</b><br><span style="color:var(--gold);font-size:11px">Ready to check</span></div></div>
+    </div>
+
+    <div class="stage">
+      <div class="row" style="justify-content:space-between">
+        <div class="tabs"><span class="num">1</span><span class="tab on">Clean up</span><span class="tab">Crop</span><span class="tab">Adjust</span></div>
+        <span class="row" style="gap:4px"><span class="btn sm on">Dark</span><span class="btn sm">White</span><span class="btn sm">Checker</span></span>
+      </div>
+      <div class="pair">
+        <div class="pane"><h4>Original</h4><div class="img" style="background:#fff"><svg width="210" height="252" style="transform:scale(1.6);transform-origin:60% 15%"><use href="#who" /></svg></div></div>
+        <div class="pane"><h4>Result <span class="row" style="gap:6px"><span class="num" style="width:15px;height:15px;font-size:9px">3</span>paint to erase</span></h4>
+          <div class="img" style="background:#0b0102;cursor:none">
+            <svg width="210" height="252" style="transform:scale(1.6);transform-origin:60% 15%;filter:drop-shadow(0 0 1.5px #eee)"><use href="#who" /></svg>
+            <div class="cursor"></div>
+          </div>
+        </div>
+      </div>
+      <div class="zoombar">
+        <span class="num">2</span>
+        <span class="btn sm">−</span><span style="min-width:44px;text-align:center">160%</span><span class="btn sm">+</span><span class="btn sm">Fit</span>
+        <span style="color:var(--dim);margin-left:8px">Scroll to zoom · Space-drag or drag with the right button to move · both views follow</span>
+      </div>
+    </div>
+
+    <div class="tools">
+      <h5>Clean edges <span>3 px</span></h5><div class="slider" style="--v:30%"><i></i></div>
+      <h5>Remove specks</h5><span class="btn">Remove stray bits</span>
+      <h5>Brush</h5><div class="row"><span class="btn sm on">Erase</span><span class="btn sm">Restore</span></div>
+      <h5>Size <span>18 px</span></h5><div class="slider" style="--v:25%"><i></i></div>
+      <div class="row"><span class="btn sm">Undo</span><span class="btn sm">Reset</span></div>
+      <hr style="border:0;border-top:1px solid var(--line);width:100%;margin:2px 0">
+      <label class="row"><span style="width:13px;height:13px;border:1px solid var(--dim);border-radius:3px;display:inline-block"></span>Keep original</label>
+    </div>
+  </div>
+  <div class="foot"><span style="margin-right:auto;color:var(--dim)">1 of 2 photos still to check</span><span class="btn">Next photo</span><span class="btn pri">Done</span></div>
+</div>
+
+<div class="label">The other two tabs (right-hand tools change with the tab)</div>
+<div class="mini">
+  <div class="m">
+    <div class="body" style="grid-template-columns:1fr 200px;min-height:300px">
+      <div class="stage">
+        <div class="tabs"><span class="tab">Clean up</span><span class="tab on">Crop</span><span class="tab">Adjust</span><span class="num">4</span></div>
+        <div class="pane"><div class="img" style="background:#0b0102;height:240px"><svg width="200" height="240"><use href="#who" /></svg><div class="cropbox"></div></div></div>
+      </div>
+      <div class="tools">
+        <h5>Crop</h5><span style="color:var(--dim)">Square, like the board's cards. Drag the photo to place it.</span>
+        <h5>Zoom <span>1.4×</span></h5><div class="slider" style="--v:40%"><i></i></div>
+        <span class="btn sm">Reset crop</span>
+      </div>
+    </div>
+  </div>
+  <div class="m">
+    <div class="body" style="grid-template-columns:1fr 200px;min-height:300px">
+      <div class="stage">
+        <div class="tabs"><span class="tab">Clean up</span><span class="tab">Crop</span><span class="tab on">Adjust</span><span class="num">5</span></div>
+        <div class="pane"><div class="img" style="background:#0b0102;height:240px"><svg width="200" height="240" style="filter:brightness(1.15) contrast(1.1)"><use href="#who" /></svg></div></div>
+      </div>
+      <div class="tools">
+        <h5>Rotate</h5><div class="row"><span class="btn sm">⟲ 90°</span><span class="btn sm">⟳ 90°</span></div>
+        <h5>Flip</h5><span class="btn sm">⇋ Left–right</span>
+        <h5>Brightness <span>+15</span></h5><div class="slider" style="--v:57%"><i></i></div>
+        <h5>Contrast <span>+10</span></h5><div class="slider" style="--v:55%"><i></i></div>
+        <span class="btn sm">Reset adjustments</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="legend">
+  <div><span class="num">1</span>Three tabs for each photo: <b>Clean up</b> (the tools you have now), <b>Crop</b> and <b>Adjust</b>. Done saves all three together.</div>
+  <div><span class="num">2</span>Zoom for close work: scroll, the − / + buttons or Fit. Space-drag moves around, and Original and Result move together.</div>
+  <div><span class="num">3</span>With Erase or Restore picked, a circle the size of the brush follows the mouse over the Result, at any zoom.</div>
+  <div><span class="num">4</span>The square crop moves into the editor, so the separate crop window after Done goes away. It's saved the same way, so the board shows it as now.</div>
+  <div><span class="num">5</span>Rotate in 90° steps for sideways phone photos, flip left–right, and brightness and contrast for a dark photo. These change the saved photo itself.</div>
+</div>

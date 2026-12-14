@@ -107,3 +107,19 @@ export function reviewCount(entries) {
 export function canSave(entries) {
   return !entries.some(needsReview);
 }
+
+/*
+ * Whether a photo is already a cut-out (made in Canva, Photos, iPhone...):
+ * at least `share` of its pixels are mostly see-through. A few clear pixels
+ * (rounded corners, a soft edge) don't count, so those still get removal.
+ */
+export function isCutOut({ data }, share = 0.05) {
+  let clear = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 128) clear++;
+  return clear >= (data.length / 4) * share;
+}
+
+/** A photo that's already a cut-out skips removal: Keep original comes ticked, ready to check. */
+export function markCutOut(entry) {
+  return { ...entry, photo_edits: { ...(entry.photo_edits ?? EMPTY_EDITS), keepOriginal: true }, photo_status: 'ready' };
+}

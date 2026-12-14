@@ -1,36 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import {
-  AlignVerticalSpaceAround,
-  CalendarClock,
-  Megaphone,
-  MoveHorizontal,
-  PaintBucket,
-  Palette,
-  Pencil,
-  Plus,
-  RotateCcw,
-  Search,
-  Timer,
-  Trash2,
-  Type,
-} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { CalendarClock, Megaphone, Paintbrush, Pencil, Search, Send, Trash2, Tv } from 'lucide-react';
 
-// local stand-in for the backend; same query API, no network
 import { firebaseClient } from '../lib/firebaseBackend';
 import { formatCurrentDate, formatScheduledTime } from '../lib/adminTime';
 import TablePagination from '../components/TablePagination';
 import { useToast } from '../components/ToastProvider';
-import FillEditor from '../components/FillEditor';
-import { fillBoxCss } from '../lib/fill';
+import { useEscape } from '../lib/useEscape';
+import AnnouncementStyleDrawer, { AnnouncementBanner } from '../components/AnnouncementStyleDrawer';
 import {
   DEFAULT_ANNOUNCEMENT_STYLE,
   normalizeAnnouncementStyle,
-  resolveAnnouncementStyle,
   saveAnnouncementStyle,
   subscribeAnnouncementStyle,
 } from '../lib/announcementStyle';
-import { CASE_OPTIONS, FONT_OPTIONS, SHADOW_OPTIONS, WEIGHT_OPTIONS } from '../lib/textStyle';
+import { FONT_OPTIONS, WEIGHT_OPTIONS } from '../lib/textStyle';
 import { isShownOnBoard, isUpcoming } from '../lib/announcementVisibility';
 import DateTimeField from '../components/DateTimeField';
 
@@ -59,19 +42,16 @@ function fromDateTimeLocal(value) {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
-/* One representative shade from each row of the fill editor's full palette,
-   for a one-click swatch in the toolbar - the full palette (plus gradients
-   and images) is still one click away behind the palette button. */
-const QUICK_COLORS = ['#f4ca5d', '#ffffff', '#a51d1d', '#2f8fd6', '#8b5bf5'];
+const MAX_LENGTH = 240;
+const SAMPLE = 'Final interviews resume at 1:00 PM.';
 
-/* A one-click swatch row for the banner's own background, same idea as
-   QUICK_COLORS - the full palette (gradients included) is one click away
-   behind the paint-bucket button. */
-const BACKGROUND_QUICK_COLORS = ['#2e0505', '#0b1f3a', '#0d2b1c', '#241033', '#1a1a1a'];
-
-/* A handful of common choices for the banner's leading icon - any other
-   emoji can still be typed into the field beside them. */
-const ICON_OPTIONS = ['📢', '📣', '🔔', '⭐', '🎉', '⚠️'];
+/* Where an announcement stands right now; the list is grouped in this order. */
+const STATUSES = [
+  { id: 'live', label: 'On the TV now', pill: 'Live' },
+  { id: 'scheduled', label: 'Scheduled', pill: 'Scheduled' },
+  { id: 'off', label: 'Off', pill: 'Off' },
+];
+const statusOf = (a) => (isShownOnBoard(a) ? 'live' : isUpcoming(a) ? 'scheduled' : 'off');
 
 export default function AdminAnnouncements() {
   const [announcements, setAnnouncements] = useState([]);
@@ -91,6 +71,7 @@ export default function AdminAnnouncements() {
   const [editScheduleEnabled, setEditScheduleEnabled] = useState(false);
   const [editScheduledAt, setEditScheduledAt] = useState('');
   const [announcementToDelete, setAnnouncementToDelete] = useState(null);
+  useEscape(() => setAnnouncementToDelete(null), Boolean(announcementToDelete));
 
   /*
    * How announcements look on the board - saved straight to Firestore as
@@ -103,56 +84,8 @@ export default function AdminAnnouncements() {
   useEffect(() => {
     return subscribeAnnouncementStyle(setStyle);
   }, []);
-  // The fill popover renders through a portal (see below) since the panel
-  // it lives in clips overflow for its rounded corners - a plain absolutely
-  // positioned child would be cut off instead of floating above the page.
-  // `openFillPopover` says which field it's editing ('fill' for the message
-  // text, 'background' for the banner itself) - only one is ever open.
-  const [openFillPopover, setOpenFillPopover] = useState(null);
-  const [fillPopoverPos, setFillPopoverPos] = useState(null);
-  const fillButtonRef = useRef(null);
-  const backgroundFillButtonRef = useRef(null);
-  const fillPopoverRef = useRef(null);
-
-  function toggleFillPopover(field, buttonRef) {
-    if (openFillPopover === field) {
-      setOpenFillPopover(null);
-      setFillPopoverPos(null);
-      return;
-    }
-
-    const rect = buttonRef.current.getBoundingClientRect();
-    setFillPopoverPos({
-      top: rect.bottom + 8,
-      left: Math.max(8, rect.right - 260),
-    });
-    setOpenFillPopover(field);
-  }
-
-  // Closes the fill popover on an outside click, same as any other dropdown.
-  useEffect(() => {
-    if (!openFillPopover) return;
-
-    function handlePointerDown(event) {
-      if (fillButtonRef.current?.contains(event.target)) return;
-      if (backgroundFillButtonRef.current?.contains(event.target)) return;
-      if (fillPopoverRef.current?.contains(event.target)) return;
-      setOpenFillPopover(null);
-      setFillPopoverPos(null);
-    }
-
-    function handleScroll() {
-      setOpenFillPopover(null);
-      setFillPopoverPos(null);
-    }
-
-    document.addEventListener('mousedown', handlePointerDown);
-    window.addEventListener('scroll', handleScroll, true);
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      window.removeEventListener('scroll', handleScroll, true);
-    };
-  }, [openFillPopover]);
+  const [styleOpen, setStyleOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('all');
 
   function updateStyle(patch) {
     setStyle((current) => {
@@ -292,13 +225,29 @@ export default function AdminAnnouncements() {
     setAnnouncementToDelete(null);
   }
 
-  const filteredAnnouncements = useMemo(() => {
+  const searched = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
-    if (!term) return announcements;
-    return announcements.filter((announcement) =>
-      announcement.message.toLowerCase().includes(term)
-    );
+    const rows = term ? announcements.filter((a) => a.message.toLowerCase().includes(term)) : announcements;
+    return rows.map((a) => ({ ...a, status: statusOf(a) }));
   }, [announcements, searchTerm]);
+
+  const counts = useMemo(() => {
+    const result = { all: searched.length, live: 0, scheduled: 0, off: 0 };
+    searched.forEach((a) => (result[a.status] += 1));
+    return result;
+  }, [searched]);
+
+  // grouped by status (live, scheduled, off), newest first inside each group
+  const filteredAnnouncements = useMemo(() => {
+    const order = STATUSES.map((s) => s.id);
+    return searched
+      .filter((a) => statusFilter === 'all' || a.status === statusFilter)
+      .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+  }, [searched, statusFilter]);
+
+  const liveAnnouncements = announcements.filter(isShownOnBoard);
+  const fontLabel = FONT_OPTIONS.find((o) => o.value === style.fontFamily)?.label;
+  const weightLabel = WEIGHT_OPTIONS.find((o) => o.value === style.weight)?.label;
 
   const pagedAnnouncements = useMemo(
     () => filteredAnnouncements.slice((page - 1) * pageSize, page * pageSize),
@@ -312,36 +261,31 @@ export default function AdminAnnouncements() {
 
   useEffect(() => {
     setPage(1);
-  }, [searchTerm]);
+  }, [searchTerm, statusFilter]);
 
   return (
-    <>
+    <div className="ann-page">
       <header className="dashboard-header">
         <div>
-          <p className="greeting-subtitle">
-            Post messages that appear live on the visual board.
-          </p>
+          <p className="greeting-subtitle">Messages that scroll across the banner on the TV board.</p>
         </div>
       </header>
 
-      <div className="panel-columns">
-      <section className="panel form-panel">
-        <div className="panel-header">
-          <div className="panel-title-area">
-            <div className="panel-title-icon">
-              <Megaphone size={14} />
-            </div>
-            <div>
-              <h2 className="panel-title">New Announcement</h2>
-              <p className="panel-subtitle">
-                Posted announcements show on the board right away, unless scheduled for later.
-              </p>
+      <div className="ann-top">
+        <section className="panel form-panel">
+          <div className="panel-header">
+            <div className="panel-title-area">
+              <div className="panel-title-icon">
+                <Megaphone size={14} />
+              </div>
+              <div>
+                <h2 className="panel-title">New announcement</h2>
+                <p className="panel-subtitle">Shows on the TV as soon as you post it, unless you schedule it.</p>
+              </div>
             </div>
           </div>
-        </div>
 
-        <form className="form-container" onSubmit={postAnnouncement}>
-          <div className="form-group">
+          <form className="form-container ann-compose" onSubmit={postAnnouncement}>
             <label className="form-label" htmlFor="announcement-message">
               Message
             </label>
@@ -350,412 +294,165 @@ export default function AdminAnnouncements() {
               className="form-input form-textarea"
               rows={3}
               required
-              maxLength={240}
-              placeholder="e.g. Final interviews resume at 1:00 PM."
+              maxLength={MAX_LENGTH}
+              placeholder={`e.g. ${SAMPLE}`}
               value={message}
               onChange={(event) => setMessage(event.target.value)}
             />
-          </div>
-
-          <div className="form-group">
-            <label className="settings-option">
-              <span className="settings-option-label">
-                <CalendarClock size={13} />
-                Schedule for later
-              </span>
-              <input
-                type="checkbox"
-                checked={scheduleEnabled}
-                onChange={(event) => setScheduleEnabled(event.target.checked)}
-              />
-            </label>
+            <small className="ann-count">
+              {message.length} / {MAX_LENGTH}
+            </small>
 
             {scheduleEnabled && (
               <DateTimeField
                 value={scheduledAt}
                 onChange={setScheduledAt}
                 min={toDateTimeLocal(new Date().toISOString())}
-                placeholder="Select date and time"
+                placeholder="Pick the date and time it goes live"
               />
             )}
-          </div>
 
-          <div className="settings-actions">
-            <button type="submit" className="primary-button" disabled={posting}>
-              <Plus size={13} />
-              {posting
-                ? 'Posting...'
-                : scheduleEnabled
-                  ? 'Schedule Announcement'
-                  : 'Post Announcement'}
-            </button>
-          </div>
-        </form>
-      </section>
-
-      <section className="panel form-panel">
-        <div className="panel-header">
-          <div className="panel-title-area">
-            <div className="panel-title-icon">
-              <Type size={14} />
-            </div>
-            <div>
-              <h2 className="panel-title">Announcement Style</h2>
-              <p className="panel-subtitle">
-                How the message looks in the board's announcement banner.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="form-container">
-          <div className="announcement-toolbar">
-            <div className="announcement-toolbar-group">
-              <select
-                className="announcement-toolbar-select announcement-toolbar-select-wide"
-                title="Font"
-                aria-label="Font"
-                value={style.fontFamily}
-                onChange={(event) => updateStyle({ fontFamily: event.target.value })}
-              >
-                {FONT_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value} style={{ fontFamily: option.stack }}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                className="announcement-toolbar-select"
-                title="Weight"
-                aria-label="Weight"
-                value={style.weight}
-                onChange={(event) => updateStyle({ weight: Number(event.target.value) })}
-              >
-                {WEIGHT_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                className="announcement-toolbar-select"
-                title="Case"
-                aria-label="Case"
-                value={style.textCase}
-                onChange={(event) => updateStyle({ textCase: event.target.value })}
-              >
-                {CASE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                className="announcement-toolbar-select"
-                title="Shadow"
-                aria-label="Shadow"
-                value={style.shadow}
-                onChange={(event) => updateStyle({ shadow: event.target.value })}
-              >
-                {SHADOW_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="announcement-toolbar-group">
-              <label className="announcement-toolbar-slider" title="Size">
-                <Type size={13} />
-                <input
-                  type="range"
-                  min="1"
-                  max="6"
-                  step="0.1"
-                  aria-label="Size"
-                  value={style.fontSize}
-                  onChange={(event) => updateStyle({ fontSize: Number(event.target.value) })}
-                />
-                <span className="announcement-toolbar-slider-value">{style.fontSize.toFixed(1)}</span>
-              </label>
-
-              <label className="announcement-toolbar-slider" title="Letter spacing">
-                <MoveHorizontal size={13} />
-                <input
-                  type="range"
-                  min="-0.05"
-                  max="0.4"
-                  step="0.005"
-                  aria-label="Letter spacing"
-                  value={style.letterSpacing}
-                  onChange={(event) => updateStyle({ letterSpacing: Number(event.target.value) })}
-                />
-                <span className="announcement-toolbar-slider-value">
-                  {style.letterSpacing.toFixed(2)}em
-                </span>
-              </label>
-
-              <label className="announcement-toolbar-slider" title="Line height">
-                <AlignVerticalSpaceAround size={13} />
-                <input
-                  type="range"
-                  min="0.9"
-                  max="2"
-                  step="0.05"
-                  aria-label="Line height"
-                  value={style.lineHeight}
-                  onChange={(event) => updateStyle({ lineHeight: Number(event.target.value) })}
-                />
-                <span className="announcement-toolbar-slider-value">{style.lineHeight.toFixed(2)}</span>
-              </label>
-
-              <label className="announcement-toolbar-slider" title="Cycle speed">
-                <Timer size={13} />
-                <input
-                  type="range"
-                  min="3"
-                  max="30"
-                  step="1"
-                  aria-label="Cycle speed, in seconds per announcement"
-                  value={style.cycleSeconds}
-                  onChange={(event) => updateStyle({ cycleSeconds: Number(event.target.value) })}
-                />
-                <span className="announcement-toolbar-slider-value">{style.cycleSeconds}s</span>
-              </label>
-            </div>
-
-            <div className="announcement-toolbar-group announcement-toolbar-swatches">
-              {QUICK_COLORS.map((color) => (
-                <button
-                  key={color}
-                  type="button"
-                  className={`announcement-toolbar-swatch ${
-                    style.fill.type === 'solid' && style.fill.color === color ? 'active' : ''
-                  }`}
-                  style={{ background: color }}
-                  title={color}
-                  aria-label={`Text color ${color}`}
-                  onClick={() => updateStyle({ fill: { type: 'solid', color, opacity: 1 } })}
-                />
-              ))}
-
-              <button
-                ref={fillButtonRef}
-                type="button"
-                className={`announcement-toolbar-icon-button ${openFillPopover === 'fill' ? 'active' : ''}`}
-                title="More text colors"
-                aria-label="More text colors"
-                aria-expanded={openFillPopover === 'fill'}
-                onClick={() => toggleFillPopover('fill', fillButtonRef)}
-              >
-                <Palette size={13} />
-              </button>
-            </div>
-
-            <span className="vb-toolbar-divider" aria-hidden="true" />
-
-            <div className="announcement-toolbar-group announcement-toolbar-swatches">
-              {BACKGROUND_QUICK_COLORS.map((color) => (
-                <button
-                  key={color}
-                  type="button"
-                  className={`announcement-toolbar-swatch ${
-                    style.background.type === 'solid' && style.background.color === color ? 'active' : ''
-                  }`}
-                  style={{ background: color }}
-                  title={color}
-                  aria-label={`Background color ${color}`}
-                  onClick={() => updateStyle({ background: { type: 'solid', color, opacity: 1 } })}
-                />
-              ))}
-
-              <button
-                ref={backgroundFillButtonRef}
-                type="button"
-                className={`announcement-toolbar-icon-button ${openFillPopover === 'background' ? 'active' : ''}`}
-                title="More background colors"
-                aria-label="More background colors"
-                aria-expanded={openFillPopover === 'background'}
-                onClick={() => toggleFillPopover('background', backgroundFillButtonRef)}
-              >
-                <PaintBucket size={13} />
-              </button>
-            </div>
-
-            {openFillPopover &&
-              createPortal(
-                <div
-                  ref={fillPopoverRef}
-                  className="announcement-toolbar-popover"
-                  style={{ top: fillPopoverPos.top, left: fillPopoverPos.left }}
-                >
-                  {openFillPopover === 'fill' ? (
-                    <FillEditor fill={style.fill} onChange={(fill) => updateStyle({ fill })} />
-                  ) : (
-                    <FillEditor
-                      fill={style.background}
-                      onChange={(background) => updateStyle({ background })}
-                    />
-                  )}
-                </div>,
-                document.body
-              )}
-
-            <span className="vb-toolbar-divider" aria-hidden="true" />
-
-            <div className="announcement-toolbar-group announcement-toolbar-icon-picker">
-              <label className="announcement-toolbar-icon-toggle" title="Show the icon">
-                <input
-                  type="checkbox"
-                  checked={style.showIcon}
-                  onChange={(event) => updateStyle({ showIcon: event.target.checked })}
-                />
-                <span aria-hidden="true">{style.icon}</span>
-              </label>
-
-              {style.showIcon &&
-                ICON_OPTIONS.map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    className={`announcement-toolbar-icon-option ${style.icon === option ? 'active' : ''}`}
-                    aria-label={`Use ${option} as the icon`}
-                    onClick={() => updateStyle({ icon: option })}
-                  >
-                    {option}
-                  </button>
-                ))}
-
-              {style.showIcon && (
-                <input
-                  type="text"
-                  className="announcement-toolbar-icon-input"
-                  value={style.icon}
-                  maxLength={8}
-                  placeholder="✏️"
-                  title="Type any other emoji"
-                  aria-label="Custom icon"
-                  onChange={(event) => updateStyle({ icon: event.target.value })}
-                />
-              )}
-            </div>
-
-            <button
-              type="button"
-              className="announcement-toolbar-icon-button announcement-toolbar-reset"
-              title="Reset to default"
-              aria-label="Reset to default"
-              onClick={resetStyle}
-            >
-              <RotateCcw size={13} />
-            </button>
-          </div>
-
-          <div className="announcement-style-preview" style={fillBoxCss(style.background)}>
-            {style.showIcon && (
-              <span className="announcement-style-preview-icon" aria-hidden="true">
-                {style.icon}
+            <div className="ann-compose-actions">
+              <span className="ann-seg" role="group" aria-label="When to post">
+                <button type="button" aria-pressed={!scheduleEnabled} onClick={() => setScheduleEnabled(false)}>
+                  Post now
+                </button>
+                <button type="button" aria-pressed={scheduleEnabled} onClick={() => setScheduleEnabled(true)}>
+                  <CalendarClock size={13} />
+                  Schedule
+                </button>
               </span>
-            )}
-            <p style={resolveAnnouncementStyle(style)}>
-              {message.trim() || 'Final interviews resume at 1:00 PM.'}
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={posting || !message.trim() || (scheduleEnabled && !scheduledAt)}
+              >
+                <Send size={13} />
+                {posting ? 'Posting...' : scheduleEnabled ? 'Schedule announcement' : 'Post announcement'}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section className="panel form-panel">
+          <div className="panel-header">
+            <div className="panel-title-area">
+              <div className="panel-title-icon">
+                <Tv size={14} />
+              </div>
+              <div>
+                <h2 className="panel-title">Preview</h2>
+                <p className="panel-subtitle">The TV banner, with what you're typing.</p>
+              </div>
+            </div>
+            <button type="button" className="secondary-button" onClick={() => setStyleOpen(true)}>
+              <Paintbrush size={13} />
+              Banner style
+            </button>
+          </div>
+
+          <div className="form-container">
+            <div className="ann-tv">
+              <div className="ann-tv-label">
+                <span>TV banner</span>
+                <span>
+                  {liveAnnouncements.length === 0
+                    ? 'Nothing on the TV'
+                    : liveAnnouncements.length === 1
+                      ? '1 on the TV'
+                      : `${liveAnnouncements.length} on the TV · ${style.cycleSeconds} s each`}
+                </span>
+              </div>
+              <AnnouncementBanner style={style} text={message.trim() || liveAnnouncements[0]?.message || SAMPLE} />
+            </div>
+            <p className="ann-style-summary">
+              {fontLabel} {weightLabel} · {style.showIcon ? `${style.icon} icon` : 'no icon'} · {style.cycleSeconds} s per message
             </p>
           </div>
-        </div>
-      </section>
+        </section>
       </div>
 
-      <section className="panel table-panel">
+      <section className="panel table-panel ann-list-panel">
         <div className="panel-header">
           <div className="panel-title-area">
             <div className="panel-title-icon">
               <Megaphone size={12} strokeWidth={2.2} />
             </div>
             <div>
-              <h2 className="panel-title">Announcements</h2>
-              <p className="panel-subtitle">Everything posted so far, newest first.</p>
+              <h2 className="panel-title">All announcements</h2>
+              <p className="panel-subtitle">Switch one off to take it off the TV without deleting it.</p>
             </div>
           </div>
+        </div>
 
-          <div className="panel-count">
-            {filteredAnnouncements.length} announcement{filteredAnnouncements.length === 1 ? '' : 's'}
+        <div className="ann-tools">
+          <div className="table-search">
+            <Search size={13} />
+            <input
+              type="search"
+              className="table-search-input"
+              placeholder="Search announcements..."
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              aria-label="Search announcements"
+            />
           </div>
+          <span className="ann-seg" role="group" aria-label="Show">
+            {[{ id: 'all', label: 'All' }, ...STATUSES].map(({ id, label }) => (
+              <button key={id} type="button" aria-pressed={statusFilter === id} onClick={() => setStatusFilter(id)}>
+                {id === 'live' ? 'On the TV' : label} <span className="ann-seg-count">{counts[id]}</span>
+              </button>
+            ))}
+          </span>
         </div>
 
-        <div className="table-search">
-          <Search size={13} />
-          <input
-            type="search"
-            className="table-search-input"
-            placeholder="Search announcements..."
-            value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)}
-            aria-label="Search announcements"
-          />
-        </div>
+        {loading ? (
+          <div className="loading-state">Loading announcements...</div>
+        ) : (
+          <ul className="ann-list">
+            {pagedAnnouncements.map((announcement, index) => {
+              const active = announcement.active !== false;
+              const status = STATUSES.find((s) => s.id === announcement.status);
+              const newGroup = index === 0 || pagedAnnouncements[index - 1].status !== announcement.status;
+              return (
+                <li key={announcement.id}>
+                  {newGroup && (
+                    <h3 className="ann-group-title">
+                      {status.label} <span>{counts[status.id]}</span>
+                    </h3>
+                  )}
+                  <div className={`ann-row is-${status.id}`}>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={active}
+                      className={`visual-toggle ${active ? 'on' : ''}`}
+                      onClick={() => toggleActive(announcement.id, !active)}
+                      aria-label={`${active ? 'Take this announcement off' : 'Put this announcement on'} the TV`}
+                      title={active ? 'On - switch off to take it off the TV' : 'Off - switch on to show it'}
+                    >
+                      <span className="visual-toggle-track">
+                        <span className="visual-toggle-thumb" />
+                      </span>
+                    </button>
 
-        <div className="table-wrapper">
-          {loading ? (
-            <div className="loading-state">Loading announcements...</div>
-          ) : (
-            <table className="candidate-table">
-              <thead>
-                <tr>
-                  <th>Message</th>
-                  <th>Posted</th>
-                  <th>Schedule</th>
-                  <th>Visual Board</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
+                    <div className="ann-row-text">
+                      <strong>{announcement.message}</strong>
+                      <small>
+                        {status.id === 'scheduled' ? (
+                          <>
+                            <CalendarClock size={12} />
+                            Goes live {formatScheduledTime(new Date(announcement.scheduled_at), TABLE_TIME_ZONE)}
+                          </>
+                        ) : (
+                          `Posted ${formatCurrentDate(new Date(announcement.created_at), TABLE_TIME_ZONE)}`
+                        )}
+                      </small>
+                    </div>
 
-              <tbody>
-                {pagedAnnouncements.map((announcement) => {
-                  const active = announcement.active !== false;
+                    <span className={`ann-pill is-${status.id}`}>{status.pill}</span>
 
-                  return (
-                  <tr key={announcement.id}>
-                    <td>{announcement.message}</td>
-
-                    <td>{formatCurrentDate(new Date(announcement.created_at), 'Asia/Manila')}</td>
-
-                    <td>
-                      {announcement.scheduled_at ? (
-                        <span
-                          className={`schedule-badge ${isUpcoming(announcement) ? 'upcoming' : 'passed'}`}
-                        >
-                          <CalendarClock size={12} />
-                          {formatScheduledTime(new Date(announcement.scheduled_at), TABLE_TIME_ZONE)}
-                        </span>
-                      ) : (
-                        <span className="schedule-badge-none">Immediately</span>
-                      )}
-                    </td>
-
-                    <td>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={active}
-                        className={`visual-toggle ${active ? 'on' : ''}`}
-                        onClick={() => toggleActive(announcement.id, !active)}
-                        aria-label={`${active ? 'Hide' : 'Show'} this announcement on the visual board`}
-                      >
-                        <span className="visual-toggle-track">
-                          <span className="visual-toggle-thumb" />
-                        </span>
-
-                        <span className="visual-toggle-label">
-                          {isShownOnBoard(announcement) ? 'Shown' : active ? 'Scheduled' : 'Hidden'}
-                        </span>
-                      </button>
-                    </td>
-
-                    <td>
+                    <span className="ann-row-actions">
                       <button
                         type="button"
                         className="edit-button"
@@ -764,7 +461,6 @@ export default function AdminAnnouncements() {
                       >
                         <Pencil size={12} />
                       </button>
-
                       <button
                         type="button"
                         className="delete-button"
@@ -773,26 +469,21 @@ export default function AdminAnnouncements() {
                       >
                         <Trash2 size={12} />
                       </button>
-                    </td>
-                  </tr>
-                  );
-                })}
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
 
-                {!pagedAnnouncements.length && (
-                  <tr>
-                    <td colSpan={4}>
-                      <div className="empty-state">
-                        {searchTerm.trim()
-                          ? 'No announcements match your search.'
-                          : 'No announcements posted yet.'}
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          )}
-        </div>
+            {!pagedAnnouncements.length && (
+              <li className="empty-state">
+                {searchTerm.trim() || statusFilter !== 'all'
+                  ? 'No announcements match.'
+                  : 'No announcements posted yet. Write one above and click Post announcement.'}
+              </li>
+            )}
+          </ul>
+        )}
 
         {!loading && (
           <TablePagination
@@ -809,11 +500,22 @@ export default function AdminAnnouncements() {
         )}
       </section>
 
+      <AnnouncementStyleDrawer
+        open={styleOpen}
+        onClose={() => setStyleOpen(false)}
+        style={style}
+        onChange={updateStyle}
+        onReset={resetStyle}
+        sample={message.trim() || liveAnnouncements[0]?.message || SAMPLE}
+      />
+
       {editingId && (
         <div className="confirmation-overlay">
           <form
             className="candidate-edit-popup"
             onSubmit={saveEdit}
+            role="dialog"
+            aria-modal="true"
             aria-labelledby="edit-announcement-title"
           >
             <h2 id="edit-announcement-title">Edit Announcement</h2>
@@ -895,6 +597,6 @@ export default function AdminAnnouncements() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

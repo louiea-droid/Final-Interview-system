@@ -1,7 +1,7 @@
 // Run with: node src/lib/candidateVisibility.test.js
 import assert from 'node:assert/strict';
 
-import { boardCandidates, isPastInterview, nowKey, welcomeInterns, welcomeSamples } from './candidateVisibility.js';
+import { addDays, boardCandidates, isPastInterview, nowKey, welcomeInterns, welcomeSamples } from './candidateVisibility.js';
 
 // nowKey: the date and time in Manila, whatever the machine's own zone
 assert.equal(nowKey(new Date('2026-09-28T15:59:00Z')), '2026-09-28 23:59', '11:59pm in Manila');
@@ -60,5 +60,10 @@ assert.deepEqual(
   assert.deepEqual(s.map((c) => c.id), ['sample-b', 'sample-a', 'sample-0']);
   assert.equal(welcomeSamples([]).length, 3);
 }
+
+// addDays crosses month and year ends
+assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+assert.equal(addDays('2026-03-01', -1), '2026-02-28');
+assert.equal(addDays('2026-12-15', 0), '2026-12-15');
 
 console.log('candidateVisibility: all checks passed');

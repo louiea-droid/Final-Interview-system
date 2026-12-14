@@ -1,0 +1,172 @@
+<style>
+  .m { --bg:#1b1b1b; --panel:#242424; --raised:#2c2c2c; --line:#3a3a3a; --text:#e8e8e8; --dim:#9a9a9a; --red:#8f1414; --redt:#d45d59; --gold:#e4b84d; --ok:#4ec9a0;
+       background:var(--bg); color:var(--text); font:12px/1.45 system-ui, sans-serif; border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .m * { box-sizing:border-box; }
+  .row { display:flex; align-items:center; gap:8px; }
+  .btn { padding:7px 12px; border:1px solid var(--line); border-radius:6px; background:var(--raised); color:var(--text); white-space:nowrap; }
+  .btn.pri { background:var(--red); border-color:var(--red); font-weight:600; }
+  .btn.dis { opacity:.4; }
+  .btn.sm { padding:4px 9px; font-size:11px; }
+  .btn.on { background:#4a1515; border-color:#7a2020; color:#ffb3b3; }
+  .chip { font-size:10px; padding:2px 7px; border-radius:20px; border:1px solid; }
+  .need { color:var(--gold); border-color:rgba(228,184,77,.45); background:rgba(228,184,77,.08); }
+  .done { color:var(--ok); border-color:rgba(78,201,160,.45); background:rgba(78,201,160,.08); }
+  .busy { color:var(--dim); border-color:var(--line); }
+  .card { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:8px; background:var(--panel); }
+  .thumb { width:38px; height:38px; border-radius:6px; overflow:hidden; flex:none; background:#555; }
+  .field { flex:1; height:30px; border:1px solid var(--line); border-radius:5px; padding:6px 9px; color:var(--dim); }
+  .note { color:var(--dim); font-size:11px; }
+  /* dialog */
+  .dlg { display:grid; grid-template-columns:190px 1fr 230px; gap:0; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--panel); }
+  .list { border-right:1px solid var(--line); padding:8px; }
+  .item { display:flex; gap:8px; align-items:center; padding:6px; border-radius:6px; }
+  .item.sel { background:#4a1515; }
+  .item b { display:block; font-size:12px; }
+  .stage { padding:12px; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .pane { border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .pane h4 { margin:0; padding:6px 9px; font-size:11px; color:var(--dim); border-bottom:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
+  .img { height:260px; display:flex; align-items:flex-end; justify-content:center; }
+  .checker { background:repeating-conic-gradient(#3a3a3a 0 25%, #2a2a2a 0 50%) 0 0/16px 16px; }
+  .tools { border-left:1px solid var(--line); padding:12px; display:flex; flex-direction:column; gap:14px; }
+  .tools h5 { margin:0 0 6px; font-size:12px; }
+  .slider { height:4px; border-radius:2px; background:#555; position:relative; margin:8px 0 4px; }
+  .slider i { position:absolute; top:-5px; width:14px; height:14px; border-radius:50%; background:var(--redt); }
+  .slider::before { content:''; position:absolute; left:0; top:0; bottom:0; border-radius:2px; background:var(--redt); width:var(--v); }
+  .prog { height:6px; border-radius:3px; background:#3a3a3a; overflow:hidden; }
+  .prog i { display:block; height:100%; width:40%; background:var(--redt); }
+  .label { color:var(--gold); font-weight:700; margin:22px 0 8px; font-size:13px; }
+  .callout { display:inline-flex; width:18px; height:18px; border-radius:50%; background:var(--gold); color:#000; font-weight:700; font-size:11px; align-items:center; justify-content:center; flex:none; }
+  .legend { display:grid; grid-template-columns:1fr 1fr; gap:6px 18px; margin-top:12px; font-size:12.5px; }
+  .legend div { display:flex; gap:8px; }
+</style>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- a simple head-and-shoulders, reused for every photo -->
+    <symbol id="person" viewBox="0 0 200 220">
+      <circle cx="100" cy="72" r="42" fill="#c99b7a" />
+      <path d="M38 220 C38 150 70 128 100 128 C130 128 162 150 162 220 Z" fill="#7a1d1d" />
+      <path d="M58 58 C60 22 140 22 142 58 C130 42 72 42 58 58 Z" fill="#2b1d16" />
+    </symbol>
+  </defs>
+</svg>
+
+<h2>Review photos: mockup</h2>
+<p class="subtitle">A wireframe in the editor's dark style, not the final look. The gold numbers match the notes under each part.</p>
+
+<div class="label">1. The Add candidates form, before review</div>
+<div class="m" style="max-width:760px">
+  <div class="card">
+    <div class="row" style="margin-bottom:8px"><b>Candidate 1</b><span style="flex:1"></span><span class="chip need">Needs review</span></div>
+    <div class="row">
+      <div class="thumb" style="background:#d9d4cc"><svg width="38" height="38"><use href="#person" /></svg></div>
+      <div class="field">IMG_2041.jpg</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-bottom:8px"><b>Candidate 2</b><span style="flex:1"></span><span class="chip need">Needs review</span></div>
+    <div class="row">
+      <div class="thumb" style="background:#b9c9d6"><svg width="38" height="38"><use href="#person" /></svg></div>
+      <div class="field">maria-santos.png</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row" style="margin-bottom:8px"><b>Candidate 3</b><span style="flex:1"></span><span class="chip done">Reviewed</span></div>
+    <div class="row">
+      <div class="thumb checker"><svg width="38" height="38"><use href="#person" /></svg></div>
+      <div class="field">jose-reyes.png</div>
+    </div>
+  </div>
+  <div class="row" style="justify-content:flex-end; margin-top:12px">
+    <span class="callout">2</span>
+    <span class="note" style="margin-right:auto">Review the photos before adding.</span>
+    <span class="btn">Cancel</span>
+    <span class="callout">1</span>
+    <span class="btn on">Review photos (2)</span>
+    <span class="btn pri dis">Add Candidate</span>
+  </div>
+</div>
+<div class="legend" style="max-width:760px">
+  <div><span class="callout">1</span>Photos attach instantly with no waiting. The button counts the photos still to review, and stays usable later so you can reopen and fix one.</div>
+  <div><span class="callout">2</span>Add Candidate stays greyed out until every photo shows "Reviewed". The line on the left says why.</div>
+</div>
+
+<div class="label">2. The Review photos window</div>
+<div class="m">
+  <div class="row" style="margin-bottom:10px">
+    <b style="font-size:14px">Review photos</b>
+    <span class="callout">3</span>
+    <div style="flex:1; max-width:340px"><div class="prog"><i></i></div></div>
+    <span class="note">Photo 2 of 3 · removing backgrounds</span>
+    <span style="flex:1"></span>
+    <span class="btn sm">Close</span>
+  </div>
+
+  <div class="dlg">
+    <div class="list">
+      <div class="note" style="padding:2px 6px 6px">Photos</div>
+      <div class="item sel"><div class="thumb checker"><svg width="38" height="38"><use href="#person" /></svg></div><div><b>Candidate 1</b><span class="chip need">Ready to check</span></div></div>
+      <div class="item"><div class="thumb" style="background:#b9c9d6"><svg width="38" height="38"><use href="#person" /></svg></div><div><b>Maria Santos</b><span class="chip busy">Removing…</span></div></div>
+      <div class="item"><div class="thumb checker"><svg width="38" height="38"><use href="#person" /></svg></div><div><b>Jose Reyes</b><span class="chip done">Reviewed</span></div></div>
+      <div class="note" style="padding:10px 6px 0"><span class="callout">4</span> Pick any finished photo while the rest process.</div>
+    </div>
+
+    <div class="stage">
+      <div class="pair">
+        <div class="pane">
+          <h4>Original</h4>
+          <div class="img" style="background:#d9d4cc"><svg width="200" height="220"><use href="#person" /></svg></div>
+        </div>
+        <div class="pane">
+          <h4>Result
+            <span class="row" style="gap:4px"><span class="callout" style="width:15px;height:15px;font-size:9px">5</span>
+              <span class="btn sm on">Dark</span><span class="btn sm">White</span><span class="btn sm">Checker</span></span>
+          </h4>
+          <div class="img" style="background:#0b0102">
+            <!-- the pale outline left by the remover, shown so the fix is obvious -->
+            <svg width="200" height="220" style="overflow:visible">
+              <g style="filter: drop-shadow(0 0 0 #e6e0d8) drop-shadow(0 0 2.5px #e6e0d8)"><use href="#person" /></g>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <p class="note" style="margin:8px 2px 0">The pale ring around the head and shoulders is what <b>Clean edges</b> trims. Crop opens after Done.</p>
+    </div>
+
+    <div class="tools">
+      <div>
+        <h5><span class="callout" style="width:15px;height:15px;font-size:9px">6</span> Clean edges</h5>
+        <div class="slider" style="--v:30%"><i style="left:calc(30% - 7px)"></i></div>
+        <div class="row note"><span>Off</span><span style="flex:1"></span><span>3 px</span><span style="flex:1"></span><span>10 px</span></div>
+      </div>
+      <div>
+        <h5>Remove specks</h5>
+        <span class="btn sm">Remove stray bits</span>
+      </div>
+      <div>
+        <h5>Brush</h5>
+        <div class="row"><span class="btn sm on">Erase</span><span class="btn sm">Restore</span></div>
+        <div class="slider" style="--v:25%"><i style="left:calc(25% - 7px)"></i></div>
+        <div class="note">Size 18 px</div>
+      </div>
+      <div class="row"><span class="btn sm">Undo</span><span class="btn sm">Reset</span></div>
+      <hr style="border:0;border-top:1px solid var(--line);width:100%;margin:0">
+      <label class="row"><span style="width:13px;height:13px;border:1px solid var(--dim);border-radius:3px;display:inline-block"></span> Keep original (no background removal)</label>
+    </div>
+  </div>
+
+  <div class="row" style="justify-content:flex-end; margin-top:12px">
+    <span class="callout">7</span>
+    <span class="note" style="margin-right:auto">2 of 3 photos still to check</span>
+    <span class="btn">Next photo</span>
+    <span class="btn pri dis">Done</span>
+  </div>
+</div>
+<div class="legend">
+  <div><span class="callout">3</span>The progress bar keeps moving while you work, because removal runs in the background. The first photo of a session says "Preparing background removal…" while the model downloads.</div>
+  <div><span class="callout">4</span>Each photo shows its state: removing, ready to check, or reviewed.</div>
+  <div><span class="callout">5</span>See the result on the board's dark background, on white, or on a checkerboard, so the pale outline is easy to spot.</div>
+  <div><span class="callout">6</span>Clean edges is the main fix for the outline. The brush handles anything left, and Restore paints back a cut-off hand or collar.</div>
+  <div><span class="callout">7</span>Done turns on once every photo is checked, then the cleaned photos go back into the form.</div>
+</div>

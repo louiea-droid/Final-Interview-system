@@ -4,7 +4,7 @@ import { Check, ChevronDown } from 'lucide-react';
 /*
  * A dropdown for the editor bar. Items:
  *   { type: 'action', label, onSelect, disabled? }   closes the menu
- *   { type: 'check', label, checked, onToggle, hint? } stays open
+ *   { type: 'check', label, checked, onToggle, hint?, disabled? } stays open
  *   { type: 'group', label }                          a small heading
  *   { type: 'separator' }
  * `portal` lets the page draw the list inside the fullscreen element.
@@ -111,6 +111,7 @@ export default function BarMenu({ label, title, items, icon: Icon, portal = (nod
                     type="button"
                     role="menuitemcheckbox"
                     aria-checked={item.checked}
+                    disabled={item.disabled}
                     onClick={item.onToggle}
                   >
                     <span className={`vb-bar-menu-check ${item.checked ? 'on' : ''}`} aria-hidden="true">

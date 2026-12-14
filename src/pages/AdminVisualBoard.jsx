@@ -111,7 +111,7 @@ import { departmentColor } from '../lib/hiring';
 import AnnouncementBanner from '../components/AnnouncementBanner';
 import ZigzagRule from '../components/ZigzagRule';
 import { subscribeAnnouncements, subscribeCandidates } from '../lib/firebaseBackend';
-import { boardCandidates, nowKey, welcomeInterns, welcomeSamples } from '../lib/candidateVisibility';
+import { addDays, boardCandidates, nowKey, welcomeInterns, welcomeSamples } from '../lib/candidateVisibility';
 import { BOARDS, BOARD_LABELS, BOX_LABELS, DETAIL_FIELD, EMPTY_TEXT, historyForBoard, layoutKey, normalizeBoard, welcomeSeed } from '../lib/boards';
 import { DEFAULT_BOARD_SETTINGS, subscribeBoardSettings } from '../lib/boardSettings';
 import { isShownOnBoard as isAnnouncementShownOnBoard } from '../lib/announcementVisibility';
@@ -121,6 +121,7 @@ import {
   subscribeAnnouncementStyle,
 } from '../lib/announcementStyle';
 import { useToast } from '../components/ToastProvider';
+import { useEscape } from '../lib/useEscape';
 import CanvasContextMenu from '../components/CanvasContextMenu';
 import IconPanel from '../components/IconPanel';
 import { GuideLines, Rulers } from '../components/RulerGuides';
@@ -306,6 +307,12 @@ function LayerThumb({ thumb, Icon }) {
   );
 }
 
+/* "Tue, Dec 16" for a "YYYY-MM-DD" key. */
+const dayLabel = (key) =>
+  new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(
+    new Date(`${key}T00:00:00Z`)
+  );
+
 /* Each board has its own draft, published copy and History. Keying the
    editor by board remounts it on a switch, so selection, undo and dialogs
    start fresh; a save still pending goes to the old board (persist closes
@@ -313,10 +320,12 @@ function LayerThumb({ thumb, Icon }) {
 export default function AdminVisualBoard() {
   const [searchParams] = useSearchParams();
   const board = normalizeBoard(searchParams.get('board'));
-  return <BoardEditor key={board} board={board} />;
+  // the clipboard outlives the remount, so elements copy across boards
+  const [clip, setClip] = useState(null);
+  return <BoardEditor key={board} board={board} clip={clip} setClip={setClip} />;
 }
 
-function BoardEditor({ board }) {
+function BoardEditor({ board, clip, setClip }) {
   const [, setSearchParams] = useSearchParams();
   const boxKinds = board === 'welcome' ? { ...BOX_KINDS, candidates: WELCOME_BOX } : BOX_KINDS;
   const [layout, setLayout] = useState(DEFAULT_LAYOUT);
@@ -365,8 +374,11 @@ function BoardEditor({ board }) {
   /* Key of the layers-panel row currently being dragged over, for a drop-line hint. */
   const [layerDropTarget, setLayerDropTarget] = useState(null);
 
-  /* The element Ctrl+C remembered, for Ctrl+V to copy. */
-  const [clipboard, setClipboard] = useState([]);
+  /* What Ctrl+C remembered, for Ctrl+V. It lives in the parent, so it survives a
+     board switch: copy on one board, paste on the other. Card slots belong to
+     the Welcome board alone, so they never paste onto the Candidate board. */
+  const clipboard = !clip ? [] : clip.from === board ? clip.items : clip.items.filter((item) => item.kind !== 'card');
+  const setClipboard = (items) => setClip({ from: board, items });
   const [isDirty, setIsDirty] = useState(false);
   // Publishing writes the whole layout document (photos and all) to
   // Firestore, which can take a good while for a board with a lot of
@@ -388,6 +400,9 @@ function BoardEditor({ board }) {
   const [boxSelectRect, setBoxSelectRect] = useState(null);
 
   const [templateModal, setTemplateModal] = useState(null); // null | 'save' | 'apply'
+  // only the Apply list: the Save form holds a typed name that Esc would throw away
+  useEscape(() => setTemplateModal(null), templateModal === 'apply');
+  useEscape(() => setHistoryOpen(false), historyOpen);
   const [templateName, setTemplateName] = useState('');
   const [templates, setTemplates] = useState([]);
 
@@ -488,13 +503,25 @@ function BoardEditor({ board }) {
   const [boardSettings, setBoardSettings] = useState(DEFAULT_BOARD_SETTINGS);
   useEffect(() => subscribeCandidates(setRawCandidates), []);
   useEffect(() => subscribeBoardSettings(setBoardSettings), []);
+  /* "Preview a date": the canvas shows that day's people (as of its start), the TV is
+     untouched. null = today, live. */
+  const [previewDate, setPreviewDate] = useState(null);
+  const todayKey = nowKey().slice(0, 10);
+  const previewNow = previewDate ? `${previewDate} 00:00` : nowKey();
   const candidates = useMemo(
     () =>
       board === 'welcome'
-        ? welcomeInterns(rawCandidates, nowKey())
-        : boardCandidates(rawCandidates, boardSettings, nowKey()),
-    [rawCandidates, boardSettings, board]
+        ? welcomeInterns(rawCandidates, previewNow)
+        : boardCandidates(rawCandidates, boardSettings, previewNow),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- previewNow follows previewDate
+    [rawCandidates, boardSettings, board, previewDate]
   );
+  const dayField = board === 'welcome' ? 'start_date' : 'interview_date';
+  const nextDay = rawCandidates
+    .map((row) => row[dayField])
+    .filter((day) => day && day > todayKey)
+    .sort()[0];
+  const tomorrowKey = addDays(todayKey, 1);
   // nobody starts today: show stand-in cards on the canvas so the Interns box can still be designed
   const sampleCards = useMemo(
     () => (board === 'welcome' && candidates.length === 0 ? welcomeSamples(rawCandidates) : null),
@@ -1304,6 +1331,9 @@ function BoardEditor({ board }) {
   function pasteClipboard() {
     if (!clipboard.length) return;
     selectMany(editor.pasteSnapshots(clipboard));
+    if (clip.from !== board) {
+      showToast.success(`Pasted from the ${clip.from === 'welcome' ? 'Welcome' : 'Candidate'} board.`);
+    }
   }
 
   function groupSelection() {
@@ -2035,6 +2065,18 @@ function BoardEditor({ board }) {
                 onSelect: () => setGuides({ x: [], y: [] }),
               },
               { type: 'separator' },
+              { type: 'group', label: 'Preview a date' },
+              { type: 'check', label: 'Today (live)', checked: !previewDate, onToggle: () => setPreviewDate(null) },
+              { type: 'check', label: 'Tomorrow', checked: previewDate === tomorrowKey, onToggle: () => setPreviewDate(tomorrowKey) },
+              {
+                type: 'check',
+                label: board === 'welcome' ? 'Next start date' : 'Next interview day',
+                hint: nextDay ? dayLabel(nextDay) : 'none booked',
+                checked: Boolean(nextDay) && previewDate === nextDay && nextDay !== tomorrowKey,
+                disabled: !nextDay,
+                onToggle: () => setPreviewDate(nextDay),
+              },
+              { type: 'separator' },
               { type: 'group', label: 'Screen' },
               { type: 'check', label: 'Focus mode', checked: focusMode, onToggle: toggleFocusMode },
               { type: 'check', label: 'Fullscreen', checked: isFullscreen, onToggle: toggleFullscreen },
@@ -2613,6 +2655,12 @@ function BoardEditor({ board }) {
                 // Read by .vb-canvas in globals.css - see the comment there.
                 style={{ '--vb-zoom': zoom / 100 }}
               >
+                {previewDate && (
+                  <span className="vb-preview-badge">
+                    Previewing {dayLabel(previewDate)}
+                    <button type="button" onClick={() => setPreviewDate(null)}>Back to today</button>
+                  </span>
+                )}
                 {/* The live board's backdrop - see .vb-canvas-bg in globals.css. */}
                 <video
                   className="vb-canvas-bg"
@@ -4212,6 +4260,8 @@ function BoardEditor({ board }) {
           <form
             className="candidate-edit-popup"
             onSubmit={handleSaveTemplate}
+            role="dialog"
+            aria-modal="true"
             aria-labelledby="vb-save-template-title"
           >
             <h2 id="vb-save-template-title">Save as Template</h2>
@@ -4247,7 +4297,7 @@ function BoardEditor({ board }) {
 
       {historyOpen && (
         <div className="confirmation-overlay" role="presentation">
-          <div className="candidate-edit-popup vb-template-popup" role="dialog" aria-labelledby="vb-history-title">
+          <div className="candidate-edit-popup vb-template-popup" role="dialog" aria-modal="true" aria-labelledby="vb-history-title">
             <div className="modal-heading-row">
               <div>
                 <h2 id="vb-history-title">History</h2>
@@ -4290,6 +4340,7 @@ function BoardEditor({ board }) {
           <div
             className="candidate-edit-popup vb-template-popup"
             role="dialog"
+            aria-modal="true"
             aria-labelledby="vb-apply-template-title"
           >
             <div className="modal-heading-row">

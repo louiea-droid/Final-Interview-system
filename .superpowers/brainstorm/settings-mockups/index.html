@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings mockups</title>
+<style>
+  :root {
+    --bg: #212121; --sidebar: #171717; --card: #2a2a2a; --raised: #303030;
+    --red: #6f0c0b; --red-bright: #a21d1b; --text: #ececec; --soft: #c6c6c6; --muted: #a3a3a3;
+    --border: rgba(255,255,255,.12); --border-light: rgba(255,255,255,.07); --green: #6bc58e; --gold: #f4ca5d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 "Segoe UI", Inter, system-ui, sans-serif; }
+  h1, h2, h3 { font-family: Poppins, "Segoe UI", sans-serif; margin: 0; }
+
+  .switcher { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 99; display: flex; gap: 6px; padding: 5px; background: #000; border: 1px solid #444; border-radius: 10px; }
+  .switcher a { color: #ddd; text-decoration: none; padding: 5px 12px; border-radius: 6px; font-weight: 600; }
+  .switcher a.on { background: var(--gold); color: #222; }
+  .mock { display: none; }
+  .mock:target, body:not(:has(.mock:target)) #side { display: flex; }
+
+  /* app chrome */
+  .app { min-height: 100vh; }
+  .sidebar { width: 190px; flex: 0 0 190px; background: var(--sidebar); padding: 16px 10px; }
+  .logo { font: 700 17px Poppins, sans-serif; padding: 4px 8px 22px; }
+  .nav a { display: block; padding: 8px 10px; border-radius: 7px; color: var(--soft); text-decoration: none; margin-bottom: 2px; }
+  .nav a.on { background: linear-gradient(90deg, #6f0c0b, #8b1716); color: #fff; font-weight: 600; }
+  .main { flex: 1; min-width: 0; }
+  .header { height: 34px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-bottom: 1px solid var(--border-light); font-size: 11px; color: var(--muted); }
+  .header b { color: var(--text); }
+  .page { padding: 18px 22px 60px; }
+  .subtitle { color: var(--muted); margin: 0 0 16px; }
+
+  /* shared bits */
+  .section { scroll-margin-top: 16px; }
+  .sec-title { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; }
+  .sec-title h2 { font-size: 17px; }
+  .sec-icon { width: 26px; height: 26px; border-radius: 7px; background: rgba(162,29,27,.18); color: #e0453f; display: grid; place-items: center; font-size: 13px; }
+  .hint { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--border-light); border-radius: 10px; padding: 16px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border-light); border-radius: 8px; background: rgba(255,255,255,.02); }
+  .row + .row { margin-top: 8px; }
+  .row strong { display: block; }
+  .row small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .grow { flex: 1; min-width: 0; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--border); background: rgba(255,255,255,.04); color: var(--soft); font-weight: 600; font-size: 12px; white-space: nowrap; }
+  .btn.primary { background: var(--red); border-color: var(--red-bright); color: #fff; }
+  .check { width: 18px; height: 18px; border-radius: 5px; border: 1px solid rgba(255,255,255,.25); flex: 0 0 auto; }
+  .check.on { background: var(--red) center/12px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.3 2.3 4.7-4.9' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); border-color: var(--red-bright); }
+  .select, .input { height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--border); background: #262626; color: var(--text); display: inline-flex; align-items: center; font-size: 12px; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .pill.live { background: rgba(107,197,142,.15); color: var(--green); }
+  .pill.live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+  .pill.draft { background: rgba(244,202,93,.12); color: var(--gold); }
+  .stack > * + * { margin-top: 26px; }
+
+  /* board cards */
+  .boards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .board { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #262626; }
+  .board.is-live { border-color: rgba(107,197,142,.55); box-shadow: 0 0 0 1px rgba(107,197,142,.25); }
+  .thumb { height: 92px; background: radial-gradient(circle at 50% 30%, #3b0a0a, #120203 70%); display: grid; place-items: center; color: var(--gold); font: 700 13px Poppins, sans-serif; letter-spacing: .06em; }
+  .board-body { padding: 12px 14px; }
+  .board-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .board-body small { color: var(--muted); font-size: 12px; display: block; }
+  .board-actions { display: flex; gap: 6px; margin-top: 10px; }
+
+  /* departments */
+  .depts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+  .dept { display: flex; align-items: center; gap: 6px; }
+  .dept .name { flex: 1; height: 30px; border-radius: 999px; padding: 0 12px; display: flex; align-items: center; font-weight: 600; font-size: 12px; }
+  .sw { width: 22px; height: 22px; border-radius: 5px; border: 1px solid rgba(255,255,255,.25); }
+  .del { width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; color: #d45d59; border: 1px solid var(--border-light); font-size: 12px; }
+  .dept-tools { display: flex; gap: 8px; margin-bottom: 12px; }
+
+  /* A: side menu */
+  .side-wrap { display: flex; gap: 28px; align-items: flex-start; }
+  .side-nav { position: sticky; top: 16px; width: 170px; flex: 0 0 170px; }
+  .side-nav a { display: block; padding: 7px 12px; border-left: 2px solid var(--border-light); color: var(--muted); text-decoration: none; }
+  .side-nav a.on { border-left-color: var(--red-bright); color: var(--text); font-weight: 600; background: rgba(162,29,27,.08); }
+  .content { flex: 1; max-width: 860px; }
+
+  /* B: tabs */
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+  .tabs a { padding: 9px 14px; color: var(--muted); text-decoration: none; font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs a.on { color: var(--text); border-bottom-color: var(--red-bright); }
+  .tab-content { max-width: 900px; }
+
+  /* C: grid */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 1180px; }
+  .grid .wide { grid-column: 1 / -1; }
+  .grid .boards { margin-bottom: 0; }
+  .label { font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; margin: 18px 0 8px; }
+  .clock-row { display: flex; align-items: center; gap: 8px; }
+  .clock-row b { width: 58px; }
+</style>
+</head>
+<body>
+<nav class="switcher">
+  <a href="#side" id="s1">A · Side menu</a>
+  <a href="#tabs" id="s2">B · Tabs</a>
+  <a href="#grid" id="s3">C · Card grid</a>
+</nav>
+
+<!-- ===================== shared fragments are repeated so each mock stands alone ===================== -->
+
+<!-- A: SIDE MENU -->
+<div class="app mock" id="side">
+  <aside class="sidebar"><div class="logo">✿ Hyacinth</div><div class="nav"><a>Dashboard</a><a>Interviews</a><a>Hired</a><a>Announcements</a><a>Visual Board</a><a class="on">Settings</a><a>Help</a></div></aside>
+  <div class="main">
+    <div class="header"><b>Settings</b><span>PHILIPPINE Dec 15, 12:06 AM · EASTERN Dec 14, 11:06 AM</span></div>
+    <div class="page">
+      <p class="subtitle">Configure the interview board experience.</p>
+      <div class="side-wrap">
+        <nav class="side-nav">
+          <a class="on">TV board</a><a>Upload link</a><a>Departments</a><a>Header clocks</a><a>Backups</a><a>Account</a>
+        </nav>
+        <div class="content stack">
+          <section class="section">
+            <div class="sec-title"><span class="sec-icon">▣</span><h2>TV board</h2></div>
+            <p class="hint">Saved online — every screen showing the board follows these straight away.</p>
+            <div class="boards">
+              <div class="board">
+                <div class="thumb">CANDIDATE BOARD</div>
+                <div class="board-body">
+                  <div class="board-top"><strong>Candidate board</strong><span class="btn">Show on TV</span></div>
+                  <small>Last published Dec 10, 3:23 AM · draft matches live</small>
+                  <div class="board-actions"><span class="btn">👁 Preview draft</span><span class="btn">✎ Edit</span></div>
+                </div>
+              </div>
+              <div class="board is-live">
+                <div class="thumb">WELCOME TO THE TEAM</div>
+                <div class="board-body">
+                  <div class="board-top"><strong>Welcome board</strong><span class="pill live">On the TV</span></div>
+                  <small>Last published Dec 10, 3:21 AM · <span class="pill draft">Unpublished changes</span></small>
+                  <div class="board-actions"><span class="btn">👁 Preview draft</span><span class="btn">✎ Edit</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="row"><span class="check"></span><div class="grow"><strong>Hide the candidate box when nobody is listed</strong><small>Instead of "No final interview applicants currently listed." (or "No new interns today.")</small></div></div>
+            <div class="row"><span class="check on"></span><div class="grow"><strong>Hide candidates after their interview date</strong><small>Philippine time. Leaves the board at <span class="select">5:00 PM</span> on their interview day.</small></div></div>
+            <p style="margin:10px 0 0"><span class="btn">↗ Open the TV board</span></p>
+          </section>
+
+          <section class="section">
+            <div class="sec-title"><span class="sec-icon">▦</span><h2>Upload link</h2></div>
+            <p class="hint">A link and QR code for sending candidate photos. Uploads wait in the Interviews inbox.</p>
+            <div class="row"><div class="grow"><strong>No upload link yet</strong><small>Candidates and staff open it on their phone to send photos.</small></div><span class="btn primary">Create upload link</span></div>
+          </section>
+
+          <section class="section">
+            <div class="sec-title"><span class="sec-icon">▤</span><h2>Departments</h2></div>
+            <p class="hint">The list offered when you mark someone as hired. Click a name to rename it — people already hired move with it.</p>
+            <div class="dept-tools"><span class="input" style="width:220px">🔍 Filter 32 departments…</span></div>
+            <div class="depts">
+              <div class="dept"><span class="name" style="background:#dbe6ff;color:#1d4ed8">APEX</span><span class="sw" style="background:#dbe6ff" title="Tag colour"></span><span class="sw" style="background:#1d4ed8" title="Text colour"></span><span class="del">🗑</span></div>
+              <div class="dept"><span class="name" style="background:#1f7a4a;color:#fff">Aryvv</span><span class="sw" style="background:#1f7a4a"></span><span class="sw" style="background:#fff"></span><span class="del">🗑</span></div>
+              <div class="dept"><span class="name" style="background:#5b7be6;color:#0f1a3d">Blewmwell</span><span class="sw" style="background:#5b7be6"></span><span class="sw" style="background:#0f1a3d"></span><span class="del">🗑</span></div>
+              <div class="dept"><span class="name" style="background:#ffe8d6;color:#c2410c">Brick by Brick</span><span class="sw" style="background:#ffe8d6"></span><span class="sw" style="background:#c2410c"></span><span class="del">🗑</span></div>
+              <div class="dept"><span class="name" style="background:#1e3a8a;color:#fff">CorePhia</span><span class="sw" style="background:#1e3a8a"></span><span class="sw" style="background:#fff"></span><span class="del">🗑</span></div>
+              <div class="dept"><span class="name" style="background:#15803d;color:#fff">CourierConnection</span><span class="sw" style="background:#15803d"></span><span class="sw" style="background:#fff"></span><span class="del">🗑</span></div>
+              <div class="dept"><span class="name" style="background:#fde2e2;color:#dc2626">Dawn Love Publications</span><span class="sw" style="background:#fde2e2"></span><span class="sw" style="background:#dc2626"></span><span class="del">🗑</span></div>
+              <div class="dept"><span class="name" style="background:#e5e5e5;color:#111">Designer's Tee</span><span class="sw" style="background:#e5e5e5"></span><span class="sw" style="background:#111"></span><span class="del">🗑</span></div>
+            </div>
+            <div class="dept-tools" style="margin:12px 0 0"><span class="input" style="flex:1">New department</span><span class="btn">+ Add</span></div>
+          </section>
+
+          <section class="section">
+            <div class="sec-title"><span class="sec-icon">◷</span><h2>Header clocks</h2></div>
+            <p class="hint">The two clocks in the top bar. Saved in this browser only.</p>
+            <div class="row"><div class="clock-row"><b>Clock 1</b><span class="select" style="width:180px">Asia/Manila ▾</span><span class="input" style="width:130px">Philippine</span></div><div class="clock-row" style="margin-left:18px"><b>Clock 2</b><span class="select" style="width:180px">America/New York ▾</span><span class="input" style="width:130px">Eastern</span></div></div>
+          </section>
+
+          <section class="section">
+            <div class="sec-title"><span class="sec-icon">⛁</span><h2>Backups</h2></div>
+            <p class="hint">Download your data as files, and put a board layout back from one.</p>
+            <div class="row"><div class="grow"><strong>Candidates</strong><small>Every candidate as a spreadsheet file (CSV).</small></div><span class="btn">⤓ Export CSV</span></div>
+            <div class="row"><div class="grow"><strong>Board layouts</strong><small>Restoring puts a file into that board's draft, not on the TV.</small></div><span class="btn">⤓ Candidate</span><span class="btn">⤓ Welcome</span><span class="btn">⤒ Restore</span></div>
+          </section>
+
+          <section class="section">
+            <div class="sec-title"><span class="sec-icon">⚿</span><h2>Account</h2></div>
+            <div class="row"><span class="sec-icon" style="width:34px;height:34px;border-radius:50%">L</span><div class="grow"><strong>louiea@…</strong><small>Only admin accounts in the security rules can make changes.</small></div><span class="btn">✉ Send reset email</span><span class="btn">⇥ Sign Out</span></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- B: TABS -->
+<div class="app mock" id="tabs">
+  <aside class="sidebar"><div class="logo">✿ Hyacinth</div><div class="nav"><a>Dashboard</a><a>Interviews</a><a>Hired</a><a>Announcements</a><a>Visual Board</a><a class="on">Settings</a><a>Help</a></div></aside>
+  <div class="main">
+    <div class="header"><b>Settings</b><span>PHILIPPINE Dec 15, 12:06 AM · EASTERN Dec 14, 11:06 AM</span></div>
+    <div class="page">
+      <p class="subtitle">Configure the interview board experience.</p>
+      <div class="tabs"><a class="on">TV board</a><a>People</a><a>This browser</a><a>Data &amp; account</a></div>
+      <div class="tab-content">
+        <div class="sec-title"><span class="sec-icon">▣</span><h2>TV board</h2></div>
+        <p class="hint">Saved online — every screen showing the board follows these straight away.</p>
+        <div class="boards">
+          <div class="board">
+            <div class="thumb">CANDIDATE BOARD</div>
+            <div class="board-body">
+              <div class="board-top"><strong>Candidate board</strong><span class="btn">Show on TV</span></div>
+              <small>Last published Dec 10, 3:23 AM · draft matches live</small>
+              <div class="board-actions"><span class="btn">👁 Preview draft</span><span class="btn">✎ Edit</span></div>
+            </div>
+          </div>
+          <div class="board is-live">
+            <div class="thumb">WELCOME TO THE TEAM</div>
+            <div class="board-body">
+              <div class="board-top"><strong>Welcome board</strong><span class="pill live">On the TV</span></div>
+              <small>Last published Dec 10, 3:21 AM · <span class="pill draft">Unpublished changes</span></small>
+              <div class="board-actions"><span class="btn">👁 Preview draft</span><span class="btn">✎ Edit</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="row"><span class="check"></span><div class="grow"><strong>Hide the candidate box when nobody is listed</strong><small>Instead of "No final interview applicants currently listed."</small></div></div>
+        <div class="row"><span class="check on"></span><div class="grow"><strong>Hide candidates after their interview date</strong><small>Philippine time. Leaves the board at <span class="select">5:00 PM</span> on their interview day.</small></div></div>
+        <p style="margin:10px 0 24px"><span class="btn">↗ Open the TV board</span></p>
+        <p class="hint" style="border-top:1px dashed var(--border);padding-top:12px">The other tabs: <b>People</b> = Upload link + Departments · <b>This browser</b> = Header clocks · <b>Data &amp; account</b> = Backups + Account. Only one tab shows at a time.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- C: CARD GRID -->
+<div class="app mock" id="grid">
+  <aside class="sidebar"><div class="logo">✿ Hyacinth</div><div class="nav"><a>Dashboard</a><a>Interviews</a><a>Hired</a><a>Announcements</a><a>Visual Board</a><a class="on">Settings</a><a>Help</a></div></aside>
+  <div class="main">
+    <div class="header"><b>Settings</b><span>PHILIPPINE Dec 15, 12:06 AM · EASTERN Dec 14, 11:06 AM</span></div>
+    <div class="page">
+      <p class="subtitle">Configure the interview board experience.</p>
+      <div class="grid">
+        <div class="card wide">
+          <div class="sec-title"><span class="sec-icon">▣</span><h2>TV board</h2></div>
+          <p class="hint">Saved online — every screen showing the board follows these straight away.</p>
+          <div class="boards">
+            <div class="board"><div class="board-body"><div class="board-top"><strong>Candidate board</strong><span class="btn">Show on TV</span></div><small>Last published Dec 10, 3:23 AM · draft matches live</small><div class="board-actions"><span class="btn">👁 Preview draft</span><span class="btn">✎ Edit</span></div></div></div>
+            <div class="board is-live"><div class="board-body"><div class="board-top"><strong>Welcome board</strong><span class="pill live">On the TV</span></div><small>Last published Dec 10, 3:21 AM · <span class="pill draft">Unpublished changes</span></small><div class="board-actions"><span class="btn">👁 Preview draft</span><span class="btn">✎ Edit</span></div></div></div>
+          </div>
+          <div class="row" style="margin-top:12px"><span class="check"></span><div class="grow"><strong>Hide the candidate box when nobody is listed</strong></div></div>
+          <div class="row"><span class="check on"></span><div class="grow"><strong>Hide candidates after their interview date</strong><small>Leaves the board at <span class="select">5:00 PM</span> on their interview day.</small></div></div>
+        </div>
+
+        <div class="card">
+          <div class="sec-title"><span class="sec-icon">▦</span><h2>Upload link</h2></div>
+          <p class="hint">A link and QR code for sending candidate photos.</p>
+          <span class="btn primary">Create upload link</span>
+        </div>
+
+        <div class="card">
+          <div class="sec-title"><span class="sec-icon">◷</span><h2>Header clocks</h2></div>
+          <p class="hint">Saved in this browser only.</p>
+          <div class="clock-row"><b>Clock 1</b><span class="select" style="flex:1">Asia/Manila ▾</span><span class="input" style="width:110px">Philippine</span></div>
+          <div class="clock-row" style="margin-top:8px"><b>Clock 2</b><span class="select" style="flex:1">America/New York ▾</span><span class="input" style="width:110px">Eastern</span></div>
+        </div>
+
+        <div class="card wide">
+          <div class="sec-title"><span class="sec-icon">▤</span><h2>Departments</h2></div>
+          <p class="hint">The list offered when you mark someone as hired.</p>
+          <div class="depts" style="grid-template-columns:repeat(3,1fr)">
+            <div class="dept"><span class="name" style="background:#dbe6ff;color:#1d4ed8">APEX</span><span class="sw" style="background:#dbe6ff"></span><span class="sw" style="background:#1d4ed8"></span><span class="del">🗑</span></div>
+            <div class="dept"><span class="name" style="background:#1f7a4a;color:#fff">Aryvv</span><span class="sw" style="background:#1f7a4a"></span><span class="sw" style="background:#fff"></span><span class="del">🗑</span></div>
+            <div class="dept"><span class="name" style="background:#5b7be6;color:#0f1a3d">Blewmwell</span><span class="sw" style="background:#5b7be6"></span><span class="sw" style="background:#0f1a3d"></span><span class="del">🗑</span></div>
+            <div class="dept"><span class="name" style="background:#ffe8d6;color:#c2410c">Brick by Brick</span><span class="sw" style="background:#ffe8d6"></span><span class="sw" style="background:#c2410c"></span><span class="del">🗑</span></div>
+            <div class="dept"><span class="name" style="background:#1e3a8a;color:#fff">CorePhia</span><span class="sw" style="background:#1e3a8a"></span><span class="sw" style="background:#fff"></span><span class="del">🗑</span></div>
+            <div class="dept"><span class="name" style="background:#15803d;color:#fff">CourierConnection</span><span class="sw" style="background:#15803d"></span><span class="sw" style="background:#fff"></span><span class="del">🗑</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="sec-title"><span class="sec-icon">⛁</span><h2>Backups</h2></div>
+          <p class="hint">Download your data, or restore a layout.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:6px"><span class="btn">⤓ Export CSV</span><span class="btn">⤓ Candidate layout</span><span class="btn">⤓ Welcome layout</span><span class="btn">⤒ Restore</span></div>
+        </div>
+
+        <div class="card">
+          <div class="sec-title"><span class="sec-icon">⚿</span><h2>Account</h2></div>
+          <p class="hint">Signed in as louiea@…</p>
+          <div style="display:flex;gap:6px"><span class="btn">✉ Send reset email</span><span class="btn">⇥ Sign Out</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const sync = () => {
+    const id = location.hash.slice(1) || 'side';
+    document.querySelectorAll('.switcher a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + id));
+  };
+  addEventListener('hashchange', sync); sync();
+</script>
+</body>
+</html>

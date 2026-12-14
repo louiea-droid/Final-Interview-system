@@ -1,0 +1,118 @@
+<style>
+  .w { --bg:#1b1b1b; --panel:#242424; --line:#3a3a3a; --text:#e8e8e8; --dim:#9a9a9a; --red:#8f1414; --gold:#e4b84d;
+       background:#151515; color:var(--text); font:12px/1.4 system-ui, sans-serif; border:1px solid var(--line); border-radius:8px; overflow:visible; position:relative; }
+  .w * { box-sizing:border-box; }
+  .row { display:flex; align-items:center; gap:6px; }
+  .app { padding:0 12px; border-bottom:1px solid var(--line); }
+  .bar { height:40px; padding:0 10px; border-bottom:1px solid var(--line); background:var(--panel); }
+  .btn { padding:4px 9px; border:1px solid var(--line); border-radius:4px; white-space:nowrap; }
+  .btn.on { background:#4a1515; border-color:#7a2020; color:#ffb3b3; }
+  .btn.pub { background:var(--red); border-color:var(--red); font-weight:600; }
+  .ico { padding:4px 7px; }
+  .sep { width:1px; height:20px; background:var(--line); margin:0 4px; }
+  .grow { flex:1; }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--gold); display:inline-block; }
+  .clock { text-align:right; line-height:1.15; }
+  .clock small { display:block; font-size:9px; letter-spacing:.08em; color:var(--dim); }
+  .canvas { height:120px; display:flex; align-items:center; justify-content:center; color:var(--dim); }
+  .menu { position:absolute; width:250px; background:#1f1f1f; border:1px solid var(--line); border-radius:6px; box-shadow:0 14px 34px rgba(0,0,0,.55); padding:5px; z-index:5; }
+  .menu .g { font-size:10px; letter-spacing:.07em; text-transform:uppercase; color:var(--dim); padding:6px 8px 3px; }
+  .menu .i { display:flex; align-items:center; gap:8px; padding:5px 8px; border-radius:4px; }
+  .menu .i:hover { background:#2c2c2c; }
+  .menu .i kbd { margin-left:auto; color:var(--dim); font:10px system-ui; }
+  .menu .i .new { margin-left:6px; font-size:9px; color:var(--gold); }
+  .chk { width:13px; height:13px; border:1px solid var(--dim); border-radius:3px; display:inline-flex; align-items:center; justify-content:center; font-size:10px; }
+  .chk.on { background:#8f1414; border-color:#c03030; }
+  .menu hr { border:0; border-top:1px solid var(--line); margin:4px 2px; }
+  .label { color:var(--gold); font-weight:700; margin:22px 0 8px; font-size:13px; }
+  .note { color:#777; font-size:12px; margin:6px 0 0; }
+</style>
+
+<h2>Top of the editor: two ways to make it slimmer</h2>
+<p class="subtitle">Both put the view settings into one <b>View ▾</b> menu, drawn open in option A. Click the option you prefer.</p>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Slim app bar, then the editor bar</h3>
+      <p>The app bar keeps its own row, but shrinks to a small title and compact clocks. It stays the same as on every other admin page, just shorter.</p>
+    </div>
+  </div>
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>One row only, on this page</h3>
+      <p>On the Visual Board page the editor bar takes over the app bar's row. The clocks go into a small chip at the far right. This saves the most space, but the top of this page looks different from the other admin pages.</p>
+    </div>
+  </div>
+</div>
+
+<div class="label">A: slim app bar (about 34px) + editor bar</div>
+<div class="w">
+  <div class="row app" style="height:34px">
+    <span style="font-size:12px;font-weight:600;color:var(--dim)">Visual Board</span>
+    <span class="grow"></span>
+    <span class="clock"><small>PHILIPPINE</small>Nov 10, 10:54 PM</span>
+    <span class="sep"></span>
+    <span class="clock"><small>EASTERN</small>Nov 10, 9:54 AM</span>
+  </div>
+  <div class="row bar">
+    <span class="btn ico">↶</span><span class="btn ico">↷</span>
+    <span class="btn ico" title="Box select">⬚</span>
+    <span class="sep"></span>
+    <span class="btn">100% ▾</span>
+    <span class="btn on">View ▾</span>
+    <span class="grow"></span>
+    <span class="btn">Templates ▾</span>
+    <span class="btn ico">⋯</span>
+    <span class="sep"></span>
+    <span class="btn">Preview</span><span class="btn">Export PNG</span><span class="btn">History</span>
+    <span class="btn pub"><span class="dot"></span>&nbsp;Publish</span>
+  </div>
+  <div class="canvas">canvas</div>
+
+  <div class="menu" style="left:150px;top:72px">
+    <div class="g">Show</div>
+    <div class="i"><span class="chk"></span>Grid</div>
+    <div class="i"><span class="chk on">✓</span>Rulers<span class="new">new</span></div>
+    <div class="i"><span class="chk on">✓</span>Guide lines<span class="new">new</span></div>
+    <hr>
+    <div class="g">Snapping</div>
+    <div class="i"><span class="chk on">✓</span>Snap to elements<kbd>hold Ctrl to skip</kbd></div>
+    <div class="i"><span class="chk"></span>Snap to grid</div>
+    <div class="i"><span class="chk on">✓</span>Snap to guide lines<span class="new">new</span></div>
+    <hr>
+    <div class="g">Guide lines</div>
+    <div class="i"><span class="chk"></span>Lock guide lines<span class="new">new</span></div>
+    <div class="i" style="padding-left:29px">Clear all guide lines<span class="new">new</span></div>
+    <hr>
+    <div class="g">Screen</div>
+    <div class="i" style="padding-left:29px">Focus mode</div>
+    <div class="i" style="padding-left:29px">Fullscreen</div>
+  </div>
+</div>
+<p class="note">"100% ▾" replaces the zoom slider: Fit, 50%, 100%, 200%, plus Zoom in and Zoom out. Ctrl+scroll still zooms.</p>
+
+<div style="height:250px"></div>
+
+<div class="label">B: one row on this page</div>
+<div class="w">
+  <div class="row bar" style="background:#151515">
+    <span style="font-size:11px;font-weight:600;color:var(--dim);margin-right:6px">Visual Board</span>
+    <span class="btn ico">↶</span><span class="btn ico">↷</span>
+    <span class="btn ico">⬚</span>
+    <span class="sep"></span>
+    <span class="btn">100% ▾</span>
+    <span class="btn">View ▾</span>
+    <span class="grow"></span>
+    <span class="btn">Templates ▾</span>
+    <span class="btn ico">⋯</span>
+    <span class="sep"></span>
+    <span class="btn">Preview</span><span class="btn">Export PNG</span><span class="btn">History</span>
+    <span class="btn pub"><span class="dot"></span>&nbsp;Publish</span>
+    <span class="sep"></span>
+    <span class="btn" style="color:var(--dim)">🕑 10:54 PM · 9:54 AM</span>
+  </div>
+  <div class="canvas">canvas (about 34px taller than in A)</div>
+</div>

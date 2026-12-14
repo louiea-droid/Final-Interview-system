@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { BadgeCheck, UserRound } from 'lucide-react';
 
 import CandidatePhoto from '../components/CandidatePhoto';
 import HireDialog from '../components/HireDialog';
+import SkeletonRows from '../components/SkeletonRows';
 import { useToast } from '../components/ToastProvider';
 import { nowKey } from '../lib/candidateVisibility';
 import { firebaseClient, subscribeCandidates } from '../lib/firebaseBackend';
@@ -121,9 +123,12 @@ export default function AdminHired() {
     <>
       {today.length > 0 && renderSection('Starting today', today)}
       {others.length > 0 && renderSection('All hires', others)}
-      {!loaded && <div className="loading-state">Loading candidates...</div>}
+      {!loaded && <SkeletonRows count={4} label="Loading hires" />}
       {loaded && !today.length && !others.length && (
-        <p className="empty-state">Nobody hired yet. Mark someone as hired from Interviews.</p>
+        <div className="empty-state empty-state-action">
+          <p>Nobody hired yet. Mark someone as hired from Interviews.</p>
+          <Link to="/admin/records" className="secondary-button">Go to Interviews</Link>
+        </div>
       )}
 
       {editing && (

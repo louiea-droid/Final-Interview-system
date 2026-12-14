@@ -3,8 +3,8 @@
 import { useLayoutEffect, useRef, useState,} from 'react';
 import { CalendarDays } from 'lucide-react';
 
-const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-const MONTHS = [
+export const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+export const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
@@ -15,7 +15,7 @@ function parseDateValue(value) {
   return { year: Number(match[1]), month: Number(match[2]) - 1, day: Number(match[3]) };
 }
 
-function formatDateValue({ year, month, day }) {
+export function formatDateValue({ year, month, day }) {
   return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
@@ -24,7 +24,7 @@ function sameDate(a, b) {
 }
 
 // Always 6 full weeks so the grid height never jumps between months.
-function buildCalendarGrid(year, month) {
+export function buildCalendarGrid(year, month) {
   const firstWeekday = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const cells = [];

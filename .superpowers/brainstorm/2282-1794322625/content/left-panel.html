@@ -1,0 +1,111 @@
+<style>
+  .m { --bg:#1b1b1b; --card:#222; --line:#353535; --text:#e8e8e8; --dim:#9a9a9a; --red:#d45d59; --gold:#f4ca5d;
+       background:var(--card); color:var(--text); font:12px/1.4 system-ui, sans-serif; border:1px solid var(--line); border-radius:10px; overflow:hidden; display:flex; height:560px; }
+  .m * { box-sizing:border-box; }
+  .rail { width:52px; border-right:1px solid var(--line); padding:8px 4px; display:flex; flex-direction:column; gap:4px; }
+  .rail div { text-align:center; padding:7px 0 5px; border-radius:7px; color:var(--dim); font-size:9.5px; }
+  .rail div b { display:block; font-size:15px; font-weight:400; margin-bottom:1px; }
+  .rail .on { background:rgba(212,93,89,.16); color:var(--red); }
+  .panel { width:240px; border-right:1px solid var(--line); padding:12px; display:flex; flex-direction:column; gap:10px; overflow:hidden; }
+  .panel h3 { margin:0; font-size:14px; display:flex; justify-content:space-between; align-items:center; }
+  .panel h3 span { color:var(--dim); font-size:11px; font-weight:400; }
+  .sub { color:var(--dim); font-size:11px; font-weight:600; margin-top:4px; }
+  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; }
+  .tile { border:1px solid var(--line); border-radius:7px; padding:8px 2px 6px; text-align:center; color:var(--dim); font-size:10px; }
+  .tile b { display:block; font-size:16px; color:var(--text); font-weight:400; }
+  .preset { border:1px solid var(--line); border-radius:7px; padding:8px 10px; }
+  .drop { border:1.5px dashed #555; border-radius:8px; padding:16px 8px; text-align:center; color:var(--dim); }
+  .thumbs { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; }
+  .thumbs i { aspect-ratio:1; border-radius:6px; background:linear-gradient(135deg,#6b4a3a,#2c3e50); display:block; }
+  .row { display:flex; align-items:center; gap:7px; padding:4px 5px; border-radius:6px; }
+  .row.sel { background:rgba(212,93,89,.16); }
+  .row .th { width:24px; height:24px; border-radius:4px; flex:none; display:flex; align-items:center; justify-content:center; font-size:10px; }
+  .row .nm { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .st { color:var(--dim); font-size:11px; }
+  .row.dim { opacity:.45; }
+  .grp { color:var(--dim); font-size:11px; padding:4px 5px; }
+  .canvas { flex:1; display:flex; align-items:center; justify-content:center; color:#666; background:#1b1b1b; }
+  .label { color:#c79a2a; font-weight:700; margin:22px 0 8px; font-size:13px; }
+  .grid4 { display:grid; grid-template-columns:repeat(2, 1fr); gap:16px; }
+  .note { color:#777; font-size:12.5px; margin:8px 0 0; }
+  .folded .panel { display:none; }
+</style>
+
+<h2>The left side of the editor: wider, foldable, and every tab put to use</h2>
+<p class="subtitle">A wireframe in the editor's dark style. Four of the tabs are shown side by side, so you can compare them.</p>
+
+<div class="grid4">
+  <div>
+    <div class="label">Layers: names first, a thumbnail, rename, groups</div>
+    <div class="m">
+      <div class="rail"><div><b>◇</b>Elements</div><div><b>T</b>Text</div><div><b>☁</b>Uploads</div><div><b>✦</b>Icons</div><div class="on"><b>≡</b>Layers</div></div>
+      <div class="panel">
+        <h3>Layers <span>20</span></h3>
+        <div class="row"><span class="th" style="background:#6b4a3a"></span><span class="nm">Gold frame left · 7 photos</span><span class="st">🔒</span></div>
+        <div class="row"><span class="th" style="background:#2c3e50"></span><span class="nm">Gold frame right · 8 photos</span><span class="st">🔒</span></div>
+        <div class="grp">▾ Group · Brands list</div>
+        <div class="row" style="padding-left:18px"><span class="th" style="background:#333;color:var(--gold);font-weight:800">Aa</span><span class="nm">Our Brands</span></div>
+        <div class="row" style="padding-left:18px"><span class="th" style="background:#333;color:var(--gold);font-weight:800">Aa</span><span class="nm">Hillc, Rahyo, Pro-Dental BPO…</span></div>
+        <div class="row sel"><span class="th" style="background:#333;color:var(--gold);font-weight:800">Aa</span><span class="nm">Final Interview Applicants</span><span class="st">👁 🔒</span></div>
+        <div class="row"><span class="th" style="background:#333;color:#ddd;font-family:cursive">Aa</span><span class="nm">Best of Luck!</span></div>
+        <div class="row"><span class="th" style="background:#4a1515">▦</span><span class="nm">Candidate Board</span></div>
+        <div class="row"><span class="th" style="background:#3a2a10">✦</span><span class="nm">Logo</span><span class="st">🔒</span></div>
+        <div class="row dim"><span class="th" style="background:#555">□</span><span class="nm">Box 3</span><span class="st">hidden</span></div>
+        <p class="note" style="margin-top:auto">The eye and lock show on hover, and stay visible when set. Double-click a name to rename it.</p>
+      </div>
+      <div class="canvas">canvas</div>
+    </div>
+  </div>
+
+  <div>
+    <div class="label">Text: ready-made styles to click</div>
+    <div class="m">
+      <div class="rail"><div><b>◇</b>Elements</div><div class="on"><b>T</b>Text</div><div><b>☁</b>Uploads</div><div><b>✦</b>Icons</div><div><b>≡</b>Layers</div></div>
+      <div class="panel">
+        <h3>Text</h3>
+        <div class="preset" style="font-size:20px;font-weight:800;color:var(--gold)">HEADING</div>
+        <div class="preset" style="font-size:15px;font-weight:600">Subheading</div>
+        <div class="preset" style="font-size:12px;color:#ccc">Body text for details and notes</div>
+        <div class="preset" style="font-size:12px;color:#ccc">• Bullet list<br>• Second point</div>
+        <div class="preset" style="font-family:cursive;font-size:18px;color:#eee">Best of Luck!</div>
+        <p class="note">Click a style to add it. It uses the board's own fonts and gold.</p>
+      </div>
+      <div class="canvas">canvas</div>
+    </div>
+  </div>
+
+  <div>
+    <div class="label">Uploads: drop zone and recent photos to reuse</div>
+    <div class="m">
+      <div class="rail"><div><b>◇</b>Elements</div><div><b>T</b>Text</div><div class="on"><b>☁</b>Uploads</div><div><b>✦</b>Icons</div><div><b>≡</b>Layers</div></div>
+      <div class="panel">
+        <h3>Uploads</h3>
+        <div class="drop">Drop photos or videos here<br><b style="color:var(--text)">or choose files</b></div>
+        <div class="sub">Recent photos</div>
+        <div class="thumbs"><i></i><i style="background:linear-gradient(135deg,#3a5a3a,#1c2b1c)"></i><i style="background:linear-gradient(135deg,#5a3a5a,#2b1c2b)"></i><i style="background:linear-gradient(135deg,#7a5a2a,#2b2010)"></i><i></i><i style="background:linear-gradient(135deg,#2a4a7a,#101c2b)"></i></div>
+        <p class="note">Click a recent photo to put it on the board again, with no new upload.</p>
+      </div>
+      <div class="canvas">canvas</div>
+    </div>
+  </div>
+
+  <div>
+    <div class="label">Elements: three columns, and the panel folds away</div>
+    <div class="m">
+      <div class="rail"><div class="on"><b>◇</b>Elements</div><div><b>T</b>Text</div><div><b>☁</b>Uploads</div><div><b>✦</b>Icons</div><div><b>≡</b>Layers</div></div>
+      <div class="panel">
+        <h3>Elements <span>click the tab again to fold</span></h3>
+        <div class="sub">Shapes</div>
+        <div class="tiles"><div class="tile"><b>□</b>Rectangle</div><div class="tile"><b>○</b>Ellipse</div><div class="tile"><b>△</b>Triangle</div><div class="tile"><b>▭</b>Box</div><div class="tile"><b>⌗</b>Photo frame</div><div class="tile"><b>ϟ</b>Lightning</div></div>
+        <div class="sub">Lines</div>
+        <div class="tiles"><div class="tile"><b>—</b>Line</div><div class="tile"><b>│</b>Divider ↕</div><div class="tile"><b>─</b>Divider ↔</div></div>
+      </div>
+      <div class="canvas">canvas</div>
+    </div>
+    <div class="m folded" style="height:120px;margin-top:10px">
+      <div class="rail"><div class="on"><b>◇</b>Elements</div><div><b>T</b>Text</div></div>
+      <div class="panel"></div>
+      <div class="canvas">folded: the canvas takes the panel's 240 px back</div>
+    </div>
+  </div>
+</div>

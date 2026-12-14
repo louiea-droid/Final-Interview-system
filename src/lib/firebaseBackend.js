@@ -23,6 +23,7 @@ import {
   doc,
   getDocs,
   onSnapshot,
+  setDoc,
   updateDoc,
 } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
@@ -289,6 +290,19 @@ const firebaseStorageApi = {
 };
 
 /* ------------------------------------------------------------------- exports */
+
+/**
+ * Writes rows back under their own ids - how Undo brings deleted rows back,
+ * so anything that points at an id (card-slot pins) still finds them.
+ */
+export async function restoreRows(table, rows) {
+  try {
+    await Promise.all(rows.map(({ id, ...data }) => setDoc(doc(db, table, id), data)));
+    return { error: null };
+  } catch (error) {
+    return { error };
+  }
+}
 
 export const firebaseClient = {
   from(table) {

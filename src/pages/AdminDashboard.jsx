@@ -2,15 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
+  ArrowRight,
+  BriefcaseBusiness,
   CalendarClock,
   CalendarDays,
-  Clock3,
   ExternalLink,
   GripVertical,
   Images,
   Megaphone,
   MonitorPlay,
   Pencil,
+  Plus,
   UserPlus,
   UserRound,
   UsersRound,
@@ -19,7 +21,6 @@ import {
 // local stand-in for the backend; same query API, no network
 import { firebaseClient, subscribeAnnouncements, subscribeCandidates } from '../lib/firebaseBackend';
 import {
-  formatCurrentDate,
   formatScheduledTime,
   getEasternBatchStart,
   isSameDay,
@@ -33,7 +34,12 @@ import { isCarousel } from '../lib/shapeStyle';
 import CandidateDetailsModal from '../components/CandidateDetailsModal';
 import CandidatePhoto from '../components/CandidatePhoto';
 import TablePagination from '../components/TablePagination';
+import HiringCard from '../components/HiringCard';
+import SkeletonRows from '../components/SkeletonRows';
+import { interviewsThisWeek } from '../lib/dashboardStats';
 import { useToast } from '../components/ToastProvider';
+import { DEFAULT_BOARD_SETTINGS, saveBoardSettings, subscribeBoardSettings } from '../lib/boardSettings';
+import { BOARDS, BOARD_LABELS } from '../lib/boards';
 
 /*
  * The list is scoped to one day, in the same zone the interview batches are
@@ -165,6 +171,10 @@ export default function AdminPage() {
     return subscribeBoardLayout(setBoardLayout);
   }, []);
 
+  const [boardSettings, setBoardSettings] = useState(DEFAULT_BOARD_SETTINGS);
+  useEffect(() => subscribeBoardSettings(setBoardSettings), []);
+  const liveBoard = boardSettings.liveBoard;
+
   async function updateStatus(id, status) {
     const { error } = await firebaseClient
       .from('candidates')
@@ -244,11 +254,13 @@ export default function AdminPage() {
     const shownOnBoard = allCandidates.filter(isCandidateShownOnBoard).length;
 
     const newInterns = welcomeInterns(allCandidates, nowKey()).length;
+    const thisWeek = interviewsThisWeek(allCandidates, nowKey().slice(0, 10));
 
     return {
       total,
       shownOnBoard,
       newInterns,
+      thisWeek,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `now` re-runs it as the Manila day rolls over
   }, [allCandidates, totalCandidates, now]);
@@ -308,483 +320,338 @@ export default function AdminPage() {
     };
   }, [candidates]);
 
+  const otherBoard = BOARDS.find((id) => id !== liveBoard);
+  const greeting = greetingFor(Number(nowKey().slice(11, 13)));
+
+  function switchTv() {
+    saveBoardSettings({ ...boardSettings, liveBoard: otherBoard }).then(
+      () => showToast.success(`The TV now shows the ${BOARD_LABELS[otherBoard]}.`),
+      () => showToast.error('Could not switch the TV - check that you are signed in as an admin.')
+    );
+  }
+
   return (
-    <>
-
-      {/* HEADER */}
-
-      {/* =========================================
-          METRICS
-      ========================================= */}
-
-      <section className="metric-grid">
-
-        <div className="metric-card">
-
-          <div className="metric-top">
-            <div className="metric-icon">
-              <UsersRound size={14} strokeWidth={2.2} />
-            </div>
-
-            Total Interview Candidates
-          </div>
-
-          <div className="metric-value-row">
-            <div className="metric-value">
-              {stats.total}
-            </div>
-          </div>
-
-          <div className="metric-description">
-            Candidates currently in the system
-          </div>
-
+    <div className="dash-page">
+      <header className="dash-hello">
+        <div>
+          <h1>{greeting}</h1>
+          <p>
+            {MANILA_DAY.format(new Date())} · {todaysCandidates.length}{' '}
+            {todaysCandidates.length === 1 ? 'interview' : 'interviews'} today · {BOARD_LABELS[liveBoard]} is on the TV
+          </p>
         </div>
-
-        <div className="metric-card">
-
-          <div className="metric-top">
-            <div className="metric-icon">
-              <Clock3 size={14} />
-            </div>
-
-            Interview Candidates Shown
-          </div>
-
-          <div className="metric-value-row">
-            <div className="metric-value">
-              {stats.shownOnBoard}
-            </div>
-          </div>
-
-          <div className="metric-description">
-            Currently being showed in the Visual
-          </div>
-
+        <div className="dash-actions">
+          <Link to="/admin/records?add=1" className="primary-button">
+            <Plus size={13} />
+            Add candidate
+          </Link>
+          <Link to="/admin/announcements" className="secondary-button">
+            <Megaphone size={13} />
+            Post announcement
+          </Link>
+          <a href="/visual" target="_blank" rel="noopener noreferrer" className="secondary-button">
+            <ExternalLink size={13} />
+            Open the TV
+          </a>
         </div>
+      </header>
 
-        <div className="metric-card">
+      <section className="dash-kpis">
+        <Kpi to="/admin/records" icon={CalendarDays} label="Interviews today" value={todaysCandidates.length}>
+          <b>{stats.thisWeek}</b> this week · {stats.total} in total
+        </Kpi>
+        <Kpi icon={MonitorPlay} label="On the candidate board" value={stats.shownOnBoard}>
+          {stats.shownOnBoard === 1 ? 'person' : 'people'} shown right now
+        </Kpi>
+        <Kpi to="/admin/hired" icon={UserPlus} label="Starting today" value={stats.newInterns}>
+          on the Welcome board
+        </Kpi>
+        <Kpi icon={Images} label="Photos on the board" value={picturesShown}>
+          in frames and carousels
+        </Kpi>
+      </section>
 
-          <div className="metric-top">
-            <div className="metric-icon">
-              <Images size={14} strokeWidth={2.2} />
-            </div>
-
-            Pictures Shown
-          </div>
-
-          <div className="metric-value-row">
-            <div className="metric-value">
-              {picturesShown}
-            </div>
-          </div>
-
-          <div className="metric-description">
-            Photos in frames on the Visual
-          </div>
-
-        </div>
-
-        <Link to="/admin/hired" className="metric-card">
-
-          <div className="metric-top">
-            <div className="metric-icon">
-              <UserPlus size={14} strokeWidth={2.2} />
-            </div>
-
-            Starting today
-          </div>
-
-          <div className="metric-value-row">
-            <div className="metric-value">
-              {stats.newInterns}
-            </div>
-          </div>
-
-          <div className="metric-description">
-            on the Welcome board
-          </div>
-
-        </Link>
-
-        <div className="metric-stack">
-
-          <div className="metric-card">
-
-            <div className="metric-top">
-              <div className="metric-icon">
-                <Megaphone size={14} strokeWidth={2.2} />
-              </div>
-
-              Announcements
-            </div>
-
-            <div className="metric-announcement">
-              {currentAnnouncement?.message || 'No announcement posted'}
-            </div>
-
-            <div className="metric-description">
-              {currentAnnouncement ? 'Currently on the visual board' : 'Nothing showing on the visual board'}
-            </div>
-
-            {boardLayout && !isVisible(boardLayout.announcements) && (
+      <div className="dash-columns">
+        <div className="dash-column">
+          <DashCard
+            icon={UsersRound}
+            title="Today's interviews"
+            subtitle="Drag to change the board order. Switch someone off to hide them from the TV."
+            action={<Link to="/admin/records" className="dash-link">All interviews <ArrowRight size={12} /></Link>}
+          >
+            {boardLayout && !isVisible(boardLayout.candidates) && (
               <div className="visibility-alert">
                 <AlertTriangle size={13} />
                 <span>
-                  The announcements panel is hidden on the visual board - nothing will show here
-                  until it's turned back on in the{' '}
-                  <Link to="/admin/visual-board">Visual Board editor</Link>.
+                  The candidates panel is hidden on the visual board - the switches below won't take effect until
+                  it's turned back on in the <Link to="/admin/visual-board">Visual Board editor</Link>.
                 </span>
               </div>
             )}
 
-          </div>
-
-          <div className="metric-card upcoming-announcements">
-
-            <div className="metric-top">
-              <div className="metric-icon">
-                <CalendarClock size={14} strokeWidth={2.2} />
-              </div>
-
-              Upcoming Announcements
-            </div>
-
-            {upcomingAnnouncements.length ? (
-              <ul className="upcoming-announcements-list">
-                {upcomingAnnouncements.map((announcement) => (
-                  <li key={announcement.id} className="upcoming-announcement-item">
-                    <div className="upcoming-announcement-message">{announcement.message}</div>
-                    <div className="upcoming-announcement-time">
-                      <CalendarClock size={11} />
-                      {formatScheduledTime(new Date(announcement.scheduled_at), 'Asia/Manila')}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <div className="upcoming-announcements-empty">Nothing scheduled</div>
-            )}
-
-          </div>
-
-        </div>
-
-        <div className="visual-preview-card">
-
-          <div className="visual-preview-header">
-            <div className="visual-preview-title">
-              <MonitorPlay size={14} strokeWidth={2.2} />
-              Visual Board
-              <span className="live-dot" aria-hidden="true" />
-              <span className="visual-preview-live-label">Live</span>
-            </div>
-
-            <div className="visual-preview-actions">
-              <Link to="/admin/visual-board" className="visual-preview-link">
-                <Pencil size={11} />
-                Edit
-              </Link>
-
-              <a
-                href="/visual"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="visual-preview-link"
-              >
-                Open
-                <ExternalLink size={11} />
-              </a>
-            </div>
-          </div>
-
-          <div className="visual-preview-frame-wrap">
-            <iframe
-              src="/visual?preview=1"
-              title="Visual board preview"
-              className="visual-preview-frame"
-              loading="lazy"
-            />
-          </div>
-
-        </div>
-
-      </section>
-
-      {/* =========================================
-          INTERVIEW SCHEDULE
-      ========================================= */}
-
-      <div className="metric-card metric-card--chart metric-card--schedule">
-
-        <div className="metric-top">
-          <div className="metric-icon">
-            <CalendarDays size={14} strokeWidth={2.2} />
-          </div>
-
-          Interview Schedule
-        </div>
-
-        <div className="interview-chart-wrap">
-          {interviewDateBreakdown.scheduled.length ? (
-            <InterviewDateChart data={interviewDateBreakdown.scheduled} />
-          ) : (
-            <div className="empty-state">
-              No interview dates scheduled yet.
-            </div>
-          )}
-        </div>
-
-        {interviewDateBreakdown.unscheduledCount > 0 && (
-          <div className="metric-description">
-            {interviewDateBreakdown.unscheduledCount} not yet scheduled
-          </div>
-        )}
-
-      </div>
-
-      {/* =========================================
-          CANDIDATE LIST
-      ========================================= */}
-
-      <section className="panel table-panel">
-
-        <div className="panel-header">
-
-          <div className="panel-title-area">
-
-            <div className="panel-title-icon">
-              <UsersRound size={12} strokeWidth={2.2} />
-            </div>
-
-            <div>
-              <h2 className="panel-title">
-                Candidate List
-              </h2>
-
-              <p className="panel-subtitle">
-                Today's interviews and their live status.
-              </p>
-            </div>
-
-          </div>
-
-          <div className="panel-count">
-            {todaysCandidates.length} candidate
-            {todaysCandidates.length === 1 ? '' : 's'} today
-          </div>
-
-        </div>
-
-        {boardLayout && !isVisible(boardLayout.candidates) && (
-          <div className="visibility-alert">
-            <AlertTriangle size={13} />
-            <span>
-              The candidates panel is hidden on the visual board - each candidate's own Shown/Hidden
-              toggle below won't take effect until it's turned back on in the{' '}
-              <Link to="/admin/visual-board">Visual Board editor</Link>.
-            </span>
-          </div>
-        )}
-
-        <div className="table-wrapper">
-
-          {loading ? (
-            <div className="loading-state">
-              Loading candidates...
-            </div>
-          ) : (
-            <table className="candidate-table">
-
-              <thead>
-                <tr>
-                  <th>Candidate</th>
-                  <th>Interview Schedule</th>
-                  <th>Date Added</th>
-                  <th>Visual Board</th>
-                </tr>
-              </thead>
-
-              <tbody>
-
-                {pagedCandidates.map((candidate) => (
-
-                  <tr
-                    key={candidate.id}
-                    className={draggingCandidateId === candidate.id ? 'dragging-row' : ''}
-                    draggable
-                    onDragStart={() => setDraggingCandidateId(candidate.id)}
-                    onDragEnd={() => setDraggingCandidateId(null)}
-                    onDragOver={(event) => event.preventDefault()}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      if (draggingCandidateId) {
-                        void moveCandidate(draggingCandidateId, candidate.id);
-                      }
-                      setDraggingCandidateId(null);
-                    }}
-                  >
-
-                    {/* CANDIDATE */}
-
-                    <td>
-
-                     <button
-                       type="button"
-                       className="candidate-info"
-                       onClick={() => setViewingCandidate(candidate)}
-                       aria-label={`View ${candidate.name}'s details`}
-                     >
-
-                       <span className="candidate-drag-handle" aria-label="Drag to reorder">
-                         <GripVertical size={14} />
-                       </span>
-
-                       {candidate.photo_url ? (
-<CandidatePhoto
-  className="candidate-avatar"
-  url={candidate.photo_url}
-  crop={candidate.photo_crop}
-  alt={candidate.name}
-/>
-) : (
-<div className="candidate-avatar no-photo-avatar">
-  <UserRound size={13} />
-</div>
-)}
-
-                       <div>
-                          <div className="candidate-name">
-                            {candidate.name}
+            {loading ? (
+              <SkeletonRows count={3} label="Loading today's candidates" />
+            ) : pagedCandidates.length ? (
+              <ul className="dash-list">
+                {pagedCandidates.map((candidate) => {
+                  const shown = isCandidateShownOnBoard(candidate);
+                  return (
+                    <li
+                      key={candidate.id}
+                      className={`dash-item${draggingCandidateId === candidate.id ? ' dragging-row' : ''}`}
+                      draggable
+                      onDragStart={() => setDraggingCandidateId(candidate.id)}
+                      onDragEnd={() => setDraggingCandidateId(null)}
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        if (draggingCandidateId) void moveCandidate(draggingCandidateId, candidate.id);
+                        setDraggingCandidateId(null);
+                      }}
+                    >
+                      <span className="candidate-drag-handle" aria-hidden="true">
+                        <GripVertical size={14} />
+                      </span>
+                      <button
+                        type="button"
+                        className="candidate-info dash-person"
+                        onClick={() => setViewingCandidate(candidate)}
+                        aria-label={`View ${candidate.name}'s details`}
+                      >
+                        {candidate.photo_url ? (
+                          <CandidatePhoto className="candidate-avatar" url={candidate.photo_url} crop={candidate.photo_crop} alt={candidate.name} />
+                        ) : (
+                          <div className="candidate-avatar no-photo-avatar">
+                            <UserRound size={13} />
                           </div>
-
-                          <div className="candidate-course">
-                            {candidate.course || 'No course'}
-                          </div>
-
-                        </div>
-
+                        )}
+                        <span>
+                          <span className="candidate-name">{candidate.name}</span>
+                          <span className="candidate-course">{candidate.course || 'No course'}</span>
+                        </span>
                       </button>
-
-                    </td>
-
-                    {/* INTERVIEW */}
-
-                    <td>
-
-                      <div>
-                        {candidate.interview_date
-                          ? formatDateValue(candidate.interview_date)
-                          : '—'}
-                      </div>
-
-                    </td>
-
-                    {/* DATE ADDED */}
-
-                    <td>
-                      {formatCurrentDate(new Date(candidate.created_at), 'Asia/Manila')}
-                    </td>
-
-                    {/* STATUS */}
-
-                    {/* VISUAL BOARD */}
-
-                    <td>
-
+                      {candidate.status && (
+                        <span className={`dash-status ${getStatusClass(candidate.status)}`}>{candidate.status}</span>
+                      )}
                       <button
                         type="button"
                         role="switch"
-                        aria-checked={isCandidateShownOnBoard(candidate)}
-                        className={`visual-toggle ${
-                          isCandidateShownOnBoard(candidate) ? 'on' : ''
-                        }`}
-                        onClick={() =>
-                          toggleShowOnBoard(
-                            candidate.id,
-                            !isCandidateShownOnBoard(candidate)
-                          )
-                        }
-                        aria-label={`${
-                          isCandidateShownOnBoard(candidate) ? 'Hide' : 'Show'
-                        } ${candidate.name} on the visual board`}
+                        aria-checked={shown}
+                        className={`visual-toggle ${shown ? 'on' : ''}`}
+                        onClick={() => toggleShowOnBoard(candidate.id, !shown)}
+                        aria-label={`${shown ? 'Hide' : 'Show'} ${candidate.name} on the visual board`}
+                        title={shown ? 'Shown on the TV' : 'Hidden from the TV'}
                       >
                         <span className="visual-toggle-track">
                           <span className="visual-toggle-thumb" />
                         </span>
-
-                        <span className="visual-toggle-label">
-                          {isCandidateShownOnBoard(candidate) ? 'Shown' : 'Hidden'}
-                        </span>
                       </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="dash-empty">
+                No interviews today.
+                <Link to="/admin/records?add=1" className="secondary-button">
+                  <Plus size={13} />
+                  Add candidate
+                </Link>
+              </div>
+            )}
 
-                    </td>
+            {!loading && todaysCandidates.length > pageSize && (
+              <TablePagination
+                page={page}
+                pageSize={pageSize}
+                totalItems={todaysCandidates.length}
+                onPageChange={setPage}
+                onPageSizeChange={(size) => {
+                  setPageSize(size);
+                  setPage(1);
+                }}
+              />
+            )}
+          </DashCard>
 
-                  </tr>
+          <DashCard
+            grow
+            icon={CalendarDays}
+            title="Interview schedule"
+            subtitle="Candidates per interview day."
+            action={
+              <span className="dash-note">
+                {interviewDateBreakdown.scheduled.length} days
+                {interviewDateBreakdown.unscheduledCount > 0 && ` · ${interviewDateBreakdown.unscheduledCount} not yet scheduled`}
+              </span>
+            }
+          >
+            {interviewDateBreakdown.scheduled.length ? (
+              <InterviewDateChart data={interviewDateBreakdown.scheduled} />
+            ) : (
+              <div className="dash-empty">No interview dates scheduled yet.</div>
+            )}
+          </DashCard>
 
-                ))}
-
-                {!pagedCandidates.length && (
-
-                  <tr>
-
-                    <td colSpan={4}>
-
-                      <div className="empty-state">
-                        No interviews scheduled for today.
-                      </div>
-
-                    </td>
-
-                  </tr>
-
-                )}
-
-              </tbody>
-
-            </table>
-          )}
-
+          <DashCard
+            icon={BriefcaseBusiness}
+            title="Hiring"
+            subtitle="Hires by start month, and the top departments."
+            action={<Link to="/admin/hired" className="dash-link">All hires <ArrowRight size={12} /></Link>}
+          >
+            <HiringCard candidates={allCandidates} today={nowKey().slice(0, 10)} />
+          </DashCard>
         </div>
 
-        {!loading && (
-          <TablePagination
-            page={page}
-            pageSize={pageSize}
-            totalItems={todaysCandidates.length}
-            onPageChange={setPage}
-            onPageSizeChange={(size) => {
-              setPageSize(size);
-              setPage(1);
-            }}
-          />
-        )}
+        <div className="dash-column">
+          <DashCard
+            icon={MonitorPlay}
+            title="On the TV"
+            subtitle={
+              <>
+                {BOARD_LABELS[liveBoard]} · <span className="dash-live">Live</span>
+              </>
+            }
+            action={
+              <span className="dash-card-actions">
+                <Link to={`/admin/visual-board?board=${liveBoard}`} className="dash-link">
+                  <Pencil size={12} />
+                  Edit
+                </Link>
+                <a href="/visual" target="_blank" rel="noopener noreferrer" className="dash-link">
+                  <ExternalLink size={12} />
+                  Open
+                </a>
+              </span>
+            }
+          >
+            <div className="visual-preview-frame-wrap dash-tv">
+              <iframe src="/visual?preview=1" title="Visual board preview" className="visual-preview-frame" loading="lazy" />
+            </div>
+            <p className="dash-note dash-switch">
+              Switch the TV to the{' '}
+              <button type="button" className="dash-link" onClick={switchTv}>
+                {BOARD_LABELS[otherBoard]}
+              </button>
+            </p>
+          </DashCard>
 
-      </section>
+          <DashCard
+            grow
+            icon={Megaphone}
+            title="Announcements"
+            subtitle="What the banner says."
+            action={<Link to="/admin/announcements" className="dash-link">Manage <ArrowRight size={12} /></Link>}
+          >
+            {boardLayout && !isVisible(boardLayout.announcements) && (
+              <div className="visibility-alert">
+                <AlertTriangle size={13} />
+                <span>
+                  The announcements panel is hidden on the visual board - nothing shows until it's turned back on
+                  in the <Link to="/admin/visual-board">Visual Board editor</Link>.
+                </span>
+              </div>
+            )}
+            <h3 className="dash-label">Now</h3>
+            {currentAnnouncement ? (
+              <div className="dash-item dash-announcement">
+                <span className="dash-announcement-text">{currentAnnouncement.message}</span>
+                <span className="dash-pill is-live">Live</span>
+              </div>
+            ) : (
+              <div className="dash-empty">
+                Nothing on the banner right now.
+                <Link to="/admin/announcements" className="secondary-button">
+                  <Plus size={13} />
+                  Post one
+                </Link>
+              </div>
+            )}
+            <h3 className="dash-label">Coming up</h3>
+            {upcomingAnnouncements.length ? (
+              <ul className="dash-list">
+                {upcomingAnnouncements.map((announcement) => (
+                  <li key={announcement.id} className="dash-item dash-announcement">
+                    <span className="dash-announcement-text">
+                      {announcement.message}
+                      <small>
+                        <CalendarClock size={11} />
+                        {formatScheduledTime(new Date(announcement.scheduled_at), 'Asia/Manila')}
+                      </small>
+                    </span>
+                    <span className="dash-pill is-scheduled">Scheduled</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="dash-note">Nothing scheduled.</p>
+            )}
+          </DashCard>
+        </div>
+      </div>
 
       {viewingCandidate && (
-        <CandidateDetailsModal
-          candidate={viewingCandidate}
-          onClose={() => setViewingCandidate(null)}
-        />
+        <CandidateDetailsModal candidate={viewingCandidate} onClose={() => setViewingCandidate(null)} />
       )}
-
-    </>
+    </div>
   );
 }
 
-/*
- * Both formatters take either a 'YYYY-MM-DD' key or a full timestamp -
- * splitting a timestamp on '-' used to leave the time stuck to the day.
- */
-function formatDateValue(date) {
-  const key = toDayKey(date, LIST_TIME_ZONE);
-  if (!key) return '--';
+const MANILA_DAY = new Intl.DateTimeFormat('en-US', {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+  timeZone: 'Asia/Manila',
+});
 
-  const [year, month, day] = key.split('-');
-  return `${month}/${day}/${year}`;
+function greetingFor(hour) {
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
 }
 
+function Kpi({ to, icon: Icon, label, value, children }) {
+  const body = (
+    <>
+      <span className="dash-kpi-label">
+        <Icon size={14} />
+        {label}
+      </span>
+      <span className="dash-kpi-value">{value}</span>
+      <span className="dash-kpi-sub">{children}</span>
+    </>
+  );
+  return to ? (
+    <Link to={to} className="dash-kpi">
+      {body}
+    </Link>
+  ) : (
+    <div className="dash-kpi">{body}</div>
+  );
+}
+
+/* `grow` lets the card take the column's spare height, so the page has no blank strip. */
+function DashCard({ icon: Icon, title, subtitle, action, grow, children }) {
+  return (
+    <section className={`panel dash-card${grow ? ' dash-card-grow' : ''}`}>
+      <div className="panel-header">
+        <div className="panel-title-area">
+          <div className="panel-title-icon">
+            <Icon size={14} />
+          </div>
+          <div>
+            <h2 className="panel-title">{title}</h2>
+            <p className="panel-subtitle">{subtitle}</p>
+          </div>
+        </div>
+        {action}
+      </div>
+      <div className="form-container dash-card-body">{children}</div>
+    </section>
+  );
+}
+
+/* Takes either a 'YYYY-MM-DD' key or a full timestamp. */
 function formatShortDate(date) {
   const key = toDayKey(date, LIST_TIME_ZONE);
   if (!key) return '--';
@@ -831,12 +698,16 @@ function InterviewDateChart({ data }) {
   const [hovered, setHovered] = useState(null);
   const wrapRef = useRef(null);
   const [width, setWidth] = useState(0);
+  const [boxHeight, setBoxHeight] = useState(0);
 
   useEffect(() => {
     const node = wrapRef.current;
     if (!node) return;
 
-    const measure = () => setWidth(node.clientWidth);
+    const measure = () => {
+      setWidth(node.clientWidth);
+      setBoxHeight(node.clientHeight);
+    };
     measure();
 
     const observer = new ResizeObserver(measure);
@@ -845,7 +716,8 @@ function InterviewDateChart({ data }) {
     return () => observer.disconnect();
   }, []);
 
-  const HEIGHT = 158;
+  // fills its box when the card has grown taller, never shorter than 158
+  const HEIGHT = Math.max(158, boxHeight);
   const PAD = { top: 18, right: 6, bottom: 34, left: 28 };
 
   const plotWidth = Math.max(0, width - PAD.left - PAD.right);

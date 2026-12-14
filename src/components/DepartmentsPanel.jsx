@@ -8,6 +8,7 @@ import {
 } from '../lib/hiring';
 import { useToast } from './ToastProvider';
 
+const FILTER_FROM = 12;
 const REFUSED = 'Could not save the departments - check that you are signed in as an admin.';
 
 /*
@@ -21,6 +22,9 @@ export default function DepartmentsPanel() {
   const [newName, setNewName] = useState('');
   useEffect(() => subscribeCandidates(setRows), []);
   const list = useDepartments(rows);
+  const [filter, setFilter] = useState('');
+  const needle = list.length > FILTER_FROM ? filter.trim().toLowerCase() : '';
+  const shown = needle ? list.filter((d) => d.name.toLowerCase().includes(needle)) : list;
 
   function rename(input, from) {
     const to = input.value.trim();
@@ -70,39 +74,29 @@ export default function DepartmentsPanel() {
         on people already hired, as a grey tag.
       </p>
 
+      {list.length > FILTER_FROM && (
+        <input
+          type="search"
+          className="form-input department-filter"
+          aria-label="Filter departments"
+          placeholder={`Filter ${list.length} departments`}
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+        />
+      )}
+
       <ul className="department-list">
-        {list.map((d) => {
-          const count = hiresIn(rows, d.name).length;
-          return (
-            <li key={d.name} className="department-list-row">
-              <DepartmentColors department={d} onSave={recolor} />
-              <input
-                className="form-input"
-                aria-label={`Department name: ${d.name}`}
-                defaultValue={d.name}
-                maxLength={80}
-                onBlur={(event) => rename(event.target, d.name)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') event.target.blur();
-                  if (event.key === 'Escape') {
-                    event.target.value = d.name;
-                    event.target.blur();
-                  }
-                }}
-              />
-              <small className="department-count">{count ? `${count} hired` : ''}</small>
-              <button
-                type="button"
-                className="secondary-button"
-                aria-label={`Remove ${d.name}`}
-                title="Remove"
-                onClick={() => remove(d.name)}
-              >
-                <Trash2 size={13} />
-              </button>
-            </li>
-          );
-        })}
+        {shown.map((d) => (
+          <DepartmentRow
+            key={d.name}
+            department={d}
+            count={hiresIn(rows, d.name).length}
+            onRename={rename}
+            onRecolor={recolor}
+            onRemove={remove}
+          />
+        ))}
+        {!shown.length && <li className="upload-link-hint">No department matches "{filter}".</li>}
       </ul>
 
       <form className="department-add" onSubmit={add}>
@@ -125,14 +119,15 @@ export default function DepartmentsPanel() {
 
 const GREY = ['#e5e5e5', '#171717'];
 
-/* Tag background and text pickers with an "Aa" preview. Dragging in a picker
-   fires many changes, so the save waits until it has been still for 400 ms. */
-function DepartmentColors({ department, onSave }) {
+/* One department: the name box wears the tag's own colours, so it doubles as
+   the preview. Dragging in a picker fires many changes, so the save waits
+   until it has been still for 400 ms. */
+function DepartmentRow({ department, count, onRename, onRecolor, onRemove }) {
   const saved = department.bg ? [department.bg, department.fg] : null;
   const [draft, setDraft] = useState(null);
   const shown = draft ?? saved ?? GREY;
-  const latest = useRef(onSave);
-  latest.current = onSave;
+  const latest = useRef(onRecolor);
+  latest.current = onRecolor;
 
   useEffect(() => {
     if (!draft) return undefined;
@@ -150,14 +145,24 @@ function DepartmentColors({ department, onSave }) {
   };
 
   return (
-    <span className="department-colors">
-      <span
-        className="department-tag department-preview"
-        style={draft || saved ? { background: shown[0], color: shown[1] } : undefined}
-        aria-hidden="true"
-      >
-        Aa
-      </span>
+    <li className="department-list-row">
+      <input
+        className="form-input department-name"
+        aria-label={`Department name: ${department.name}`}
+        title={count ? `${count} hired` : undefined}
+        style={draft || saved ? { background: shown[0], color: shown[1], borderColor: shown[0] } : undefined}
+        defaultValue={department.name}
+        maxLength={80}
+        onBlur={(event) => onRename(event.target, department.name)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.target.blur();
+          if (event.key === 'Escape') {
+            event.target.value = department.name;
+            event.target.blur();
+          }
+        }}
+      />
+      {count > 0 && <small className="department-count">{count}</small>}
       <input
         type="color"
         className="department-color"
@@ -174,6 +179,15 @@ function DepartmentColors({ department, onSave }) {
         value={shown[1]}
         onChange={pick(1)}
       />
-    </span>
+      <button
+        type="button"
+        className="secondary-button department-remove"
+        aria-label={`Remove ${department.name}`}
+        title="Remove"
+        onClick={() => onRemove(department.name)}
+      >
+        <Trash2 size={13} />
+      </button>
+    </li>
   );
 }

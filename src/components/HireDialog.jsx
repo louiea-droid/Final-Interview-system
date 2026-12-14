@@ -3,30 +3,49 @@ import { firebaseClient } from '../lib/firebaseBackend';
 import { hirePatch, isHired, unhirePatch } from '../lib/hiring';
 import { useToast } from './ToastProvider';
 
-// Mark / edit / undo a hire. Writes the patch itself, then calls onSaved(patch) and onClose().
-export default function HireDialog({ candidate, suggestions = [], onSaved, onClose }) {
+/*
+ * Mark / edit / undo a hire, for one `candidate` or several `candidates`
+ * (the Interviews bulk bar). Each person gets their own patch, so each keeps
+ * their own status_before_hire. Writes them itself, then calls
+ * onSaved(Map of id -> patch) and onClose().
+ */
+export default function HireDialog({ candidate, candidates, suggestions = [], onSaved, onClose }) {
   const showToast = useToast();
   const dialogRef = useRef(null);
-  const hired = isHired(candidate);
-  const [startDate, setStartDate] = useState(candidate.start_date ?? '');
-  const [department, setDepartment] = useState(candidate.department ?? '');
+  const list = candidates ?? [candidate];
+  const single = list.length === 1 ? list[0] : null;
+  const hired = single ? isHired(single) : false;
+  const [startDate, setStartDate] = useState(single?.start_date ?? '');
+  const [department, setDepartment] = useState(single?.department ?? '');
   const [busy, setBusy] = useState(false);
-  const patch = hirePatch(candidate, { startDate, department });
+  const patch = hirePatch(list[0], { startDate, department });
 
   useEffect(() => dialogRef.current?.focus(), []);
 
-  async function write(next, message) {
+  async function write(patchFor, message) {
     setBusy(true);
-    const { error } = await firebaseClient.from('candidates').update(next).eq('id', candidate.id);
+    const patches = new Map(list.map((item) => [item.id, patchFor(item)]));
+    const results = await Promise.all(
+      [...patches].map(([id, next]) => firebaseClient.from('candidates').update(next).eq('id', id))
+    );
     setBusy(false);
-    if (error) {
-      showToast.error(error.message);
+    const failures = results.filter((result) => result.error);
+    if (failures.length) {
+      // the ones that did save still update the list, so it doesn't show stale statuses
+      const ids = [...patches.keys()];
+      const saved = new Map([...patches].filter((_, index) => !results[index].error));
+      if (saved.size) onSaved(saved);
+      showToast.error(
+        ids.length > 1
+          ? `${failures.length} of ${ids.length} couldn't be saved: ${failures[0].error.message}`
+          : failures[0].error.message
+      );
       // the disabled buttons dropped focus to the page; bring it back so Esc and Tab work
       dialogRef.current?.focus();
       return;
     }
     showToast.success(message);
-    onSaved(next);
+    onSaved(patches);
     onClose();
   }
 
@@ -65,10 +84,10 @@ export default function HireDialog({ candidate, suggestions = [], onSaved, onClo
         onKeyDown={onKeyDown}
         onSubmit={(event) => {
           event.preventDefault();
-          if (patch && !busy) write(patch, hired ? 'Hire updated.' : 'Marked as hired.');
+          if (patch && !busy) write((item) => hirePatch(item, { startDate, department }), hired ? 'Hire updated.' : list.length > 1 ? `${list.length} people marked as hired.` : 'Marked as hired.');
         }}
       >
-        <h2 id="hire-dialog-title">{hired ? 'Edit hire' : 'Mark as hired'}: {candidate.name}</h2>
+        <h2 id="hire-dialog-title">{hired ? 'Edit hire' : 'Mark as hired'}: {single ? single.name : `${list.length} people`}</h2>
 
         <div className="record-edit-field">
           <label className="form-label" htmlFor="hire-start-date">Start date</label>
@@ -107,7 +126,7 @@ export default function HireDialog({ candidate, suggestions = [], onSaved, onClo
               type="button"
               className="confirm-delete-button"
               disabled={busy}
-              onClick={() => write(unhirePatch(candidate), 'Hire undone.')}
+              onClick={() => write(unhirePatch, 'Hire undone.')}
             >
               Undo hire
             </button>

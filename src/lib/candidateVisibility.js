@@ -77,3 +77,10 @@ export function welcomeSamples(rows, count = 3) {
   }));
   return [...latest, ...filler];
 }
+
+/** "YYYY-MM-DD" plus `days` (negative goes back), across months and years. */
+export function addDays(key, days) {
+  const d = new Date(`${key}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}

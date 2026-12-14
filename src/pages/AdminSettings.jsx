@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Activity, Building2, Clock, DatabaseBackup, KeyRound, LogOut, Mail, MonitorCog, QrCode } from 'lucide-react';
+import { Building2, ExternalLink, Clock, DatabaseBackup, KeyRound, LogOut, Mail, MonitorCog, QrCode } from 'lucide-react';
 
 import { currentUser, sendPasswordReset, signOut } from '../lib/firebase/auth';
-import { BOARDS, BOARD_LABELS } from '../lib/boards';
 import { DEFAULT_BOARD_SETTINGS, saveBoardSettings, subscribeBoardSettings } from '../lib/boardSettings';
 import { useToast } from '../components/ToastProvider';
 import TimeField from '../components/TimeField';
@@ -75,86 +74,55 @@ export default function SettingsPage() {
         </div>
       </header>
 
-      <section className="panel form-panel">
-        <div className="panel-header">
-          <div className="panel-title-area">
-            <div className="panel-title-icon">
-              <MonitorCog size={14} />
-            </div>
-            <div>
-              <h2 className="panel-title">Live Board</h2>
-              <p className="panel-subtitle">
-                Saved online - every screen showing the board follows these straight away.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="form-container settings-options">
-          <fieldset className="settings-radio-group">
-            <legend>Showing on the TV</legend>
-            {BOARDS.map((id) => (
-              <label key={id} className="settings-option settings-option-check" htmlFor={`board-live-${id}`}>
-                <input
-                  id={`board-live-${id}`}
-                  type="radio"
-                  name="live-board"
-                  checked={boardSettings.liveBoard === id}
-                  onChange={() => updateBoardSetting('liveBoard', id)}
-                />
-                <span>
-                  <strong>{BOARD_LABELS[id]}</strong>
+      <div className="settings-grid">
+      <SettingsSection wide icon={MonitorCog} title="TV board" subtitle="Saved online - every screen showing the board follows these straight away.">
+        <BoardStatusPanel liveBoard={boardSettings.liveBoard} onShow={(id) => updateBoardSetting('liveBoard', id)} />
+        {BOARD_OPTIONS.map(({ key, title, hint }) => (
+          <label key={key} className="settings-option settings-option-check" htmlFor={`board-setting-${key}`}>
+            <input
+              id={`board-setting-${key}`}
+              type="checkbox"
+              className="settings-checkbox"
+              checked={boardSettings[key]}
+              onChange={(event) => updateBoardSetting(key, event.target.checked)}
+            />
+            <span>
+              <strong>{title}</strong>
+              <small>{hint}</small>
+              {key === 'hidePastCandidates' && boardSettings.hidePastCandidates && (
+                /* clicks on this row's own text shouldn't flip the switch it sits in */
+                <span
+                  className="settings-option-time"
+                  onClick={(event) => event.target === event.currentTarget && event.preventDefault()}
+                >
+                  Leaves the board at
+                  <TimeField
+                    label="Time on the interview day"
+                    value={boardSettings.hidePastTime}
+                    onChange={(time) => updateBoardSetting('hidePastTime', time)}
+                  />
+                  on their interview day
                 </span>
-              </label>
-            ))}
-          </fieldset>
-          {BOARD_OPTIONS.map(({ key, title, hint }) => (
-            <label key={key} className="settings-option settings-option-check" htmlFor={`board-setting-${key}`}>
-              <input
-                id={`board-setting-${key}`}
-                type="checkbox"
-                className="settings-checkbox"
-                checked={boardSettings[key]}
-                onChange={(event) => updateBoardSetting(key, event.target.checked)}
-              />
-              <span>
-                <strong>{title}</strong>
-                <small>{hint}</small>
-                {key === 'hidePastCandidates' && boardSettings.hidePastCandidates && (
-                  /* clicks on this row's own text shouldn't flip the switch it sits in */
-                  <span
-                    className="settings-option-time"
-                    onClick={(event) => event.target === event.currentTarget && event.preventDefault()}
-                  >
-                    Leaves the board at
-                    <TimeField
-                      label="Time on the interview day"
-                      value={boardSettings.hidePastTime}
-                      onChange={(time) => updateBoardSetting('hidePastTime', time)}
-                    />
-                    on their interview day
-                  </span>
-                )}
-              </span>
-            </label>
-          ))}
-        </div>
-      </section>
-
-      <SettingsSection icon={Activity} title="Board status" subtitle="What is live on each board, and whether its draft has changes that aren't published yet.">
-        <BoardStatusPanel liveBoard={boardSettings.liveBoard} />
+              )}
+            </span>
+          </label>
+        ))}
+        <a className="secondary-button board-status-tv" href="/visual" target="_blank" rel="noreferrer">
+          <ExternalLink size={13} />
+          Open the TV board
+        </a>
       </SettingsSection>
 
       <SettingsSection icon={QrCode} title="Upload link" subtitle="A link and QR code for sending candidate photos. Uploads wait in the Interviews inbox.">
         <UploadLinkPanel />
       </SettingsSection>
 
-      <SettingsSection icon={Building2} title="Departments" subtitle="The list offered when you mark someone as hired.">
-        <DepartmentsPanel />
-      </SettingsSection>
-
       <SettingsSection icon={Clock} title="Header clocks" subtitle="The two clocks in the top bar. Saved in this browser only, like the light/dark theme.">
         <HeaderClocksPanel />
+      </SettingsSection>
+
+      <SettingsSection wide icon={Building2} title="Departments" subtitle="The list offered when you mark someone as hired.">
+        <DepartmentsPanel />
       </SettingsSection>
 
       <SettingsSection icon={DatabaseBackup} title="Backups" subtitle="Download your data as files, and put a board layout back from one.">
@@ -162,37 +130,35 @@ export default function SettingsPage() {
       </SettingsSection>
 
       <SettingsSection icon={KeyRound} title="Account" subtitle="The admin session for this browser.">
-        <div className="settings-option">
-          <span>
-            <strong>Signed in as {user?.email ?? 'Admin'}</strong>
-            <small>
-              Only admin accounts listed in the database security rules can make changes;
-              anyone else can view the board but not edit it.
-            </small>
-          </span>
+        <p className="upload-link-hint">
+          Signed in as <strong>{user?.email ?? 'Admin'}</strong>. Only admin accounts listed in the database
+          security rules can make changes; anyone else can view the board but not edit it.
+        </p>
+        <span className="settings-actions">
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={handlePasswordReset}
+            disabled={resetSent}
+            title={`Emails ${user?.email ?? 'you'} a link to choose a new password. The current one keeps working until then.`}
+          >
+            <Mail size={13} />
+            {resetSent ? 'Reset email sent' : 'Send reset email'}
+          </button>
           <button type="button" className="secondary-button" onClick={handleSignOut} disabled={signingOut}>
             <LogOut size={13} />
             {signingOut ? 'Signing out...' : 'Sign Out'}
           </button>
-        </div>
-        <div className="settings-option">
-          <span>
-            <strong>Change password</strong>
-            <small>We email {user?.email ?? 'you'} a link to choose a new password. Your current password keeps working until you do.</small>
-          </span>
-          <button type="button" className="secondary-button" onClick={handlePasswordReset} disabled={resetSent}>
-            <Mail size={13} />
-            {resetSent ? 'Email sent' : 'Send reset email'}
-          </button>
-        </div>
+        </span>
       </SettingsSection>
+      </div>
     </>
   );
 }
 
-function SettingsSection({ icon: Icon, title, subtitle, children }) {
+function SettingsSection({ icon: Icon, title, subtitle, wide, children }) {
   return (
-    <section className="panel form-panel">
+    <section className={`panel form-panel settings-card${wide ? ' settings-card-wide' : ''}`}>
       <div className="panel-header">
         <div className="panel-title-area">
           <div className="panel-title-icon">
