@@ -745,7 +745,7 @@ Not verified: the TV switch save and a list with real rows today (throwaway acco
   (Interview schedule, Announcements) take the spare height. The chart measures its box (svg absolute inside
   `.interview-chart-figure`, min 158 px) so it grows and shrinks without feeding back into its own height.
 
-## Session of 2026-12-18: Bulletin board (built, uncommitted)
+## Session of 2026-12-18: Bulletin board (built, committed as ab29ff6)
 Spec `docs/superpowers/specs/2026-12-18-bulletin-board-design.md`, plan `docs/superpowers/plans/2026-12-18-bulletin-board.md`,
 ledger with every ruling `.superpowers/sdd/2026-12-18-bulletin-board/progress.md`.
 - **Third board** `'bulletin'` (`settings/bulletinLayout` + `bulletinLayoutDraft`). First open seeds it from the
