@@ -30,8 +30,9 @@ import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 
 import { db } from './firebase/firestore';
 import { storage } from './firebase/storage';
+import { shrinkImage } from './firebase/uploads';
 
-const COLLECTIONS = new Set(['candidates', 'announcements']);
+const COLLECTIONS = new Set(['candidates', 'announcements', 'staff', 'albums']);
 
 function collectionRef(table) {
   if (!COLLECTIONS.has(table)) throw new Error(`Unknown Firestore collection: ${table}`);
@@ -64,6 +65,12 @@ export function subscribeCandidates(listener) {
 export function subscribeAnnouncements(listener) {
   return subscribeTable('announcements', listener);
 }
+
+/** Calls `listener` with everyone on the Staff list now and after each change. */
+export const subscribeStaff = (listener) => subscribeTable('staff', listener);
+
+/** Calls `listener` with every event photo album now and after each change. */
+export const subscribeAlbums = (listener) => subscribeTable('albums', listener);
 
 /* --------------------------------------------------------------- comparisons */
 
@@ -288,6 +295,24 @@ const firebaseStorageApi = {
     };
   },
 };
+
+/**
+ * Uploads one image to `folder/` under a random name (never overwritten, so
+ * it can be cached forever) and returns its download URL: { url, error }.
+ * Used by the Staff list, news photos and event albums. A photo over 2400 px
+ * or 10 MB is shrunk to a 2400 px JPEG first.
+ */
+export async function uploadImage(folder, original) {
+  try {
+    const file = await shrinkImage(original, { quality: 0.92, keepIfFits: true });
+    const ext = (file.name?.split('.').pop() || 'jpg').toLowerCase();
+    const storageRef = ref(storage, `${folder}/${crypto.randomUUID()}.${ext}`);
+    await uploadBytes(storageRef, file, { cacheControl: 'public, max-age=31536000, immutable' });
+    return { url: await getDownloadURL(storageRef), error: null };
+  } catch (error) {
+    return { url: null, error };
+  }
+}
 
 /* ------------------------------------------------------------------- exports */
 

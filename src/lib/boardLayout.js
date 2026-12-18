@@ -33,8 +33,10 @@ import {
   boardLayoutDraftDoc,
   welcomeLayoutDoc,
   welcomeLayoutDraftDoc,
+  bulletinLayoutDoc,
+  bulletinLayoutDraftDoc,
 } from './firebase/collections';
-import { normalizeBoard, welcomeSeed } from './boards';
+import { bulletinSeed, normalizeBoard, welcomeSeed } from './boards';
 import { idsToPrune, newestFirst } from './boardHistoryPrune';
 
 import {
@@ -51,6 +53,7 @@ import { CARD_DEFAULTS, defaultCardSlots, normalizeCardSettings } from './candid
 import { ENTRANCES, normalizeSlotLook } from './cardSlots';
 import { DEFAULT_ANIMATION, normalizeAnimation } from './animationStyle';
 import { cleanLayerName } from './layerNames';
+import { normalizeBulletins } from './bulletin';
 import { normalizeClock } from './clockTokens';
 
 /*
@@ -156,6 +159,7 @@ export const DEFAULT_LAYOUT = {
   // { id, x, y, length, thickness, orientation, visible, locked?, groupId? }
   dividers: [{ ...DEFAULT_DIVIDER, id: 'divider-1' }],
   shapes: [], // { id, kind, x, y, width, height, rotation, radius, layer, fill, stroke, visible, locked?, groupId? }
+  bulletins: [], // Bulletin boxes - see normalizeBulletins in bulletin.js
   cards: DEFAULT_CARDS, // { id, x, y, width, rotation, visible, locked?, groupId? } - see normalizeCards
   /*
    * Paint order, back to front, across every kind at once - the layers
@@ -227,6 +231,7 @@ function normalizeLayerOrder(saved, layout) {
     ...layout.videos.map((item) => ({ kind: 'video', id: item.id })),
     ...layout.shapes.map((item) => ({ kind: 'shape', id: item.id })),
     ...layout.cards.map((item) => ({ kind: 'card', id: item.id })),
+    ...layout.bulletins.map((item) => ({ kind: 'bulletin', id: item.id })),
   ];
   const realKeys = new Set(real.map(layerKey));
 
@@ -419,6 +424,7 @@ export function normalizeLayout(parsed) {
     shapes: normalizeShapes(parsed.shapes),
   };
   layout.cards = normalizeCards(parsed.cards, layout.candidates);
+  layout.bulletins = normalizeBulletins(parsed.bulletins);
 
   layout.version = LAYOUT_VERSION;
   layout.revision = LAYOUT_REVISION;
@@ -440,10 +446,14 @@ export function isVisible(element) {
 }
 
 /* The published and draft documents of one board. */
+const BOARD_DOCS = {
+  candidates: { published: boardLayoutDoc, draft: boardLayoutDraftDoc },
+  welcome: { published: welcomeLayoutDoc, draft: welcomeLayoutDraftDoc },
+  bulletin: { published: bulletinLayoutDoc, draft: bulletinLayoutDraftDoc },
+};
+
 function docsFor(board) {
-  return normalizeBoard(board) === 'welcome'
-    ? { published: welcomeLayoutDoc, draft: welcomeLayoutDraftDoc }
-    : { published: boardLayoutDoc, draft: boardLayoutDraftDoc };
+  return BOARD_DOCS[normalizeBoard(board)];
 }
 
 /* Subscribes to `ref`; when it holds no stored layout, `fallback()` supplies one
@@ -475,10 +485,14 @@ export async function loadBoardLayout(board = 'candidates') {
   return normalizeStoredLayout(snapshot.data()) ?? (await unpublishedFallback(board));
 }
 
-/* A Welcome board never published starts as the candidate board's look with
-   the welcome heading; the candidate board falls back to the defaults. */
+/* A Welcome or Bulletin board never published starts from the candidate
+   board's look (see welcomeSeed / bulletinSeed); the candidate board falls
+   back to the defaults. */
 async function unpublishedFallback(board) {
-  return normalizeBoard(board) === 'welcome' ? welcomeSeed(await loadBoardLayout('candidates')) : DEFAULT_LAYOUT;
+  const id = normalizeBoard(board);
+  if (id === 'candidates') return DEFAULT_LAYOUT;
+  const seed = id === 'welcome' ? welcomeSeed : bulletinSeed;
+  return seed(await loadBoardLayout('candidates'));
 }
 
 /**
@@ -630,6 +644,15 @@ export async function saveTemplate(name, layout) {
 
   const docRef = await addDoc(boardTemplatesCollection, template);
   return { id: docRef.id, ...template };
+}
+
+/** Overwrites template `id` with `layout`, keeping its name. */
+export function updateTemplate(id, layout) {
+  return setDoc(
+    doc(boardTemplatesCollection, id),
+    { savedAt: new Date().toISOString(), layout: sanitizeForFirestore(layout) },
+    { merge: true },
+  );
 }
 
 /**

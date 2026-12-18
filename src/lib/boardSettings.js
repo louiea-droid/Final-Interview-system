@@ -8,6 +8,7 @@
 import { onSnapshot, setDoc } from 'firebase/firestore';
 import { boardSettingsDoc } from './firebase/collections';
 import { normalizeBoard } from './boards';
+import { normalizeRotation } from './bulletin';
 
 export const DEFAULT_BOARD_SETTINGS = {
   /* no candidate box at all while nobody is listed, instead of the
@@ -17,8 +18,10 @@ export const DEFAULT_BOARD_SETTINGS = {
   hidePastCandidates: false,
   /* "HH:MM" Manila time on the interview day to drop them at */
   hidePastTime: '23:59',
-  /* which board /visual shows: 'candidates' or 'welcome' */
+  /* which board /visual shows when not taking turns */
   liveBoard: 'candidates',
+  /* take turns between boards on the TV: { enabled, steps: [{ board, seconds }] } */
+  rotation: normalizeRotation(undefined),
 };
 
 function normalizeBoardSettings(data) {
@@ -28,6 +31,7 @@ function normalizeBoardSettings(data) {
     hidePastCandidates: data?.hidePastCandidates === true,
     hidePastTime: typeof time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : DEFAULT_BOARD_SETTINGS.hidePastTime,
     liveBoard: normalizeBoard(data?.liveBoard),
+    rotation: normalizeRotation(data?.rotation),
   };
 }
 

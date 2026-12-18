@@ -9,6 +9,7 @@ import TimeField from '../components/TimeField';
 import UploadLinkPanel from '../components/UploadLinkPanel';
 import DepartmentsPanel from '../components/DepartmentsPanel';
 import BoardStatusPanel from '../components/BoardStatusPanel';
+import RotationPanel from '../components/RotationPanel';
 import HeaderClocksPanel from '../components/HeaderClocksPanel';
 import BackupsPanel from '../components/BackupsPanel';
 
@@ -76,7 +77,12 @@ export default function SettingsPage() {
 
       <div className="settings-grid">
       <SettingsSection wide icon={MonitorCog} title="TV board" subtitle="Saved online - every screen showing the board follows these straight away.">
-        <BoardStatusPanel liveBoard={boardSettings.liveBoard} onShow={(id) => updateBoardSetting('liveBoard', id)} />
+        <BoardStatusPanel
+          liveBoard={boardSettings.liveBoard}
+          rotating={boardSettings.rotation.enabled}
+          onShow={(id) => updateBoardSetting('liveBoard', id)}
+        />
+        <RotationPanel rotation={boardSettings.rotation} onChange={(rotation) => updateBoardSetting('rotation', rotation)} />
         {BOARD_OPTIONS.map(({ key, title, hint }) => (
           <label key={key} className="settings-option settings-option-check" htmlFor={`board-setting-${key}`}>
             <input

@@ -1,7 +1,7 @@
 // Run with: node src/lib/layerNames.test.js
 import assert from 'node:assert/strict';
 
-import { cleanLayerName, renamedLayer, shapeLayerName, textLayerName } from './layerNames.js';
+import { bulletinLayerName, cleanLayerName, renamedLayer, shapeLayerName, textLayerName } from './layerNames.js';
 
 assert.equal(textLayerName('Final Interview Applicants', 0), 'Final Interview Applicants');
 assert.equal(textLayerName('  Our\n  Brands  ', 1), 'Our'); // first line only, trimmed
@@ -38,3 +38,9 @@ assert.deepEqual(renamedLayer('', { autoLabel: 'Photo 3' }), { change: false });
 assert.deepEqual(renamedLayer('Photo 3', { name: 'Team photo', autoLabel: 'Photo 3' }), { change: true, name: undefined });
 
 console.log('layerNames: all checks passed');
+
+// Bulletin boxes: named after what they show when it's one kind
+const only = (kind) => ({ birthdays: false, hires: false, news: false, photos: false, [kind]: true });
+assert.equal(bulletinLayerName(only('birthdays'), 1), 'Birthdays');
+assert.equal(bulletinLayerName(only('hires'), 1), 'New hires');
+assert.equal(bulletinLayerName({ birthdays: true, hires: true, news: false, photos: false }, 2), 'Bulletin box 2');

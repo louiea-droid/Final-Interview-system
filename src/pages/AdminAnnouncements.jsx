@@ -16,6 +16,10 @@ import {
 import { FONT_OPTIONS, WEIGHT_OPTIONS } from '../lib/textStyle';
 import { isShownOnBoard, isUpcoming } from '../lib/announcementVisibility';
 import DateTimeField from '../components/DateTimeField';
+import NewsFields, { newsFieldsFrom, newsFieldsToSave } from '../components/NewsFields';
+import AlbumsPanel from '../components/AlbumsPanel';
+import BulletinBox, { bulletinBoxStyle } from '../components/BulletinBox';
+import { normalizeBulletins, showsInStrip } from '../lib/bulletin';
 
 const TABLE_TIME_ZONE = 'Asia/Manila';
 
@@ -45,6 +49,11 @@ function fromDateTimeLocal(value) {
 const MAX_LENGTH = 240;
 const SAMPLE = 'Final interviews resume at 1:00 PM.';
 
+const PLACE_TAGS = { strip: 'Strip', bulletin: 'Bulletin', both: 'Strip + Bulletin' };
+
+/* A big Bulletin box on a mini board, for the Preview card. */
+const [PREVIEW_BOX] = normalizeBulletins([{ id: 'news-preview', x: 50, y: 50, width: 80, height: 76 }]);
+
 /* Where an announcement stands right now; the list is grouped in this order. */
 const STATUSES = [
   { id: 'live', label: 'On the TV now', pill: 'Live' },
@@ -53,7 +62,28 @@ const STATUSES = [
 ];
 const statusOf = (a) => (isShownOnBoard(a) ? 'live' : isUpcoming(a) ? 'scheduled' : 'off');
 
+const TABS = [
+  { id: 'announcements', label: 'Announcements' },
+  { id: 'photos', label: 'Event photos' },
+];
+
 export default function AdminAnnouncements() {
+  const [tab, setTab] = useState('announcements');
+  return (
+    <>
+      <span className="ann-seg ann-tabs" role="tablist" aria-label="Announcements page">
+        {TABS.map(({ id, label }) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
+      </span>
+      {tab === 'photos' ? <div className="ann-page"><AlbumsPanel /></div> : <AnnouncementsTab />}
+    </>
+  );
+}
+
+function AnnouncementsTab() {
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -65,11 +95,13 @@ export default function AdminAnnouncements() {
   const [scheduleEnabled, setScheduleEnabled] = useState(false);
   const [scheduledAt, setScheduledAt] = useState('');
   const [posting, setPosting] = useState(false);
+  const [news, setNews] = useState(() => newsFieldsFrom(null));
 
   const [editingId, setEditingId] = useState(null);
   const [editMessage, setEditMessage] = useState('');
   const [editScheduleEnabled, setEditScheduleEnabled] = useState(false);
   const [editScheduledAt, setEditScheduledAt] = useState('');
+  const [editNews, setEditNews] = useState(() => newsFieldsFrom(null));
   const [announcementToDelete, setAnnouncementToDelete] = useState(null);
   useEscape(() => setAnnouncementToDelete(null), Boolean(announcementToDelete));
 
@@ -131,8 +163,16 @@ export default function AdminAnnouncements() {
 
     setPosting(true);
 
+    const extra = await newsFieldsToSave(news);
+    if (extra.error) {
+      setPosting(false);
+      showToast.error(extra.error.message);
+      return;
+    }
+
     const { error } = await firebaseClient.from('announcements').insert({
       message: trimmed,
+      ...extra.values,
       active: true,
       scheduled_at: scheduleEnabled ? fromDateTimeLocal(scheduledAt) : null,
     });
@@ -145,6 +185,7 @@ export default function AdminAnnouncements() {
     }
 
     setMessage('');
+    setNews(newsFieldsFrom(null));
     setScheduleEnabled(false);
     setScheduledAt('');
     showToast.success(
@@ -178,6 +219,7 @@ export default function AdminAnnouncements() {
     setEditMessage(announcement.message);
     setEditScheduleEnabled(Boolean(announcement.scheduled_at));
     setEditScheduledAt(toDateTimeLocal(announcement.scheduled_at));
+    setEditNews(newsFieldsFrom(announcement));
   }
 
   function cancelEditing() {
@@ -195,10 +237,17 @@ export default function AdminAnnouncements() {
     if (!trimmed) return;
     if (editScheduleEnabled && !editScheduledAt) return;
 
+    const extra = await newsFieldsToSave(editNews);
+    if (extra.error) {
+      showToast.error(extra.error.message);
+      return;
+    }
+
     const { error } = await firebaseClient
       .from('announcements')
       .update({
         message: trimmed,
+        ...extra.values,
         scheduled_at: editScheduleEnabled ? fromDateTimeLocal(editScheduledAt) : null,
       })
       .eq('id', editingId);
@@ -245,7 +294,7 @@ export default function AdminAnnouncements() {
       .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
   }, [searched, statusFilter]);
 
-  const liveAnnouncements = announcements.filter(isShownOnBoard);
+  const liveAnnouncements = announcements.filter((a) => isShownOnBoard(a) && showsInStrip(a));
   const fontLabel = FONT_OPTIONS.find((o) => o.value === style.fontFamily)?.label;
   const weightLabel = WEIGHT_OPTIONS.find((o) => o.value === style.weight)?.label;
 
@@ -302,6 +351,8 @@ export default function AdminAnnouncements() {
             <small className="ann-count">
               {message.length} / {MAX_LENGTH}
             </small>
+
+            <NewsFields value={news} onChange={setNews} idPrefix="announcement" />
 
             {scheduleEnabled && (
               <DateTimeField
@@ -363,8 +414,20 @@ export default function AdminAnnouncements() {
                       : `${liveAnnouncements.length} on the TV · ${style.cycleSeconds} s each`}
                 </span>
               </div>
-              <AnnouncementBanner style={style} text={message.trim() || liveAnnouncements[0]?.message || SAMPLE} />
+              {news.showIn !== 'bulletin' ? (
+                <AnnouncementBanner style={style} text={message.trim() || liveAnnouncements[0]?.message || SAMPLE} />
+              ) : (
+                <p className="ann-style-summary">This one won't show in the strip.</p>
+              )}
             </div>
+            {news.showIn !== 'strip' && (
+              <div className="ann-tv">
+                <div className="ann-tv-label">
+                  <span>Bulletin board</span>
+                </div>
+                <NewsPreview fields={news} message={message.trim() || SAMPLE} />
+              </div>
+            )}
             <p className="ann-style-summary">
               {fontLabel} {weightLabel} · {style.showIcon ? `${style.icon} icon` : 'no icon'} · {style.cycleSeconds} s per message
             </p>
@@ -437,7 +500,7 @@ export default function AdminAnnouncements() {
                     </button>
 
                     <div className="ann-row-text">
-                      <strong>{announcement.message}</strong>
+                      <strong>{announcement.headline ? `${announcement.headline} · ${announcement.message}` : announcement.message}</strong>
                       <small>
                         {status.id === 'scheduled' ? (
                           <>
@@ -449,6 +512,8 @@ export default function AdminAnnouncements() {
                         )}
                       </small>
                     </div>
+
+                    <span className="ann-place">{PLACE_TAGS[announcement.show_in ?? 'strip']}</span>
 
                     <span className={`ann-pill is-${status.id}`}>{status.pill}</span>
 
@@ -533,6 +598,8 @@ export default function AdminAnnouncements() {
               onChange={(event) => setEditMessage(event.target.value)}
             />
 
+            <NewsFields value={editNews} onChange={setEditNews} idPrefix="edit-announcement" />
+
             <label className="settings-option">
               <span className="settings-option-label">
                 <CalendarClock size={13} />
@@ -597,6 +664,36 @@ export default function AdminAnnouncements() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/* The news item as a big Bulletin box shows it, on a mini 16:9 board. */
+function NewsPreview({ fields, message }) {
+  const [localUrl, setLocalUrl] = useState(null);
+  useEffect(() => {
+    if (!fields.file) {
+      setLocalUrl(null);
+      return undefined;
+    }
+    const url = URL.createObjectURL(fields.file);
+    setLocalUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [fields.file]);
+
+  const item = {
+    type: 'news',
+    id: 'news-preview',
+    headline: fields.headline.trim(),
+    message,
+    photo_url: localUrl ?? fields.photoUrl,
+    photo_crop: fields.photoCrop,
+  };
+  return (
+    <div className="ann-bulletin-preview">
+      <div className="absolute" style={bulletinBoxStyle(PREVIEW_BOX)}>
+        <BulletinBox box={PREVIEW_BOX} items={[item]} />
+      </div>
     </div>
   );
 }

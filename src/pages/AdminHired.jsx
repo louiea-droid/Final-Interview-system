@@ -88,7 +88,7 @@ export default function AdminHired() {
             checked={candidate.show_on_welcome !== false}
             onChange={(event) => setShown(candidate, event.target.checked)}
           />
-          <span>Show on Welcome board</span>
+          <span>Show on Welcome &amp; Bulletin boards</span>
         </label>
 
         <div className="hired-row-actions">

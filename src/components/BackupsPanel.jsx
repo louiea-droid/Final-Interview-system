@@ -31,7 +31,7 @@ export default function BackupsPanel() {
 
   async function downloadLayout(board) {
     try {
-      const name = board === 'welcome' ? 'welcome-board' : 'candidate-board';
+      const name = board === 'candidates' ? 'candidate-board' : `${board}-board`;
       download(layoutFile(await loadDraftLayout(board), board), `${name}-${fileDate()}.json`, 'application/json');
     } catch {
       showToast.error('Could not load that board layout.');

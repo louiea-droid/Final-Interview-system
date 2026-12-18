@@ -744,3 +744,41 @@ Not verified: the TV switch save and a list with real rows today (throwaway acco
 - Fills the window (user: "leave no empty"): `.dash-page` flex column, both columns stretch; `DashCard grow` cards
   (Interview schedule, Announcements) take the spare height. The chart measures its box (svg absolute inside
   `.interview-chart-figure`, min 158 px) so it grows and shrinks without feeding back into its own height.
+
+## Session of 2026-12-18: Bulletin board (built, uncommitted)
+Spec `docs/superpowers/specs/2026-12-18-bulletin-board-design.md`, plan `docs/superpowers/plans/2026-12-18-bulletin-board.md`,
+ledger with every ruling `.superpowers/sdd/2026-12-18-bulletin-board/progress.md`.
+- **Third board** `'bulletin'` (`settings/bulletinLayout` + `bulletinLayoutDraft`). First open seeds it from the
+  candidate layout via `bulletinSeed` (boards.js): only the logo and heading ("Bulletin board"), plus 3 boxes (a big
+  news + photos box, Birthdays and New hires on the right). No people box on this board.
+- **Bulletin box** = list kind `bulletin` (`layout.bulletins`, `normalizeBulletins` in `src/lib/bulletin.js`): `shows`
+  {birthdays, hires, news, photos}, `seconds` 3–60, fill, border. Allowed on any board. Drawn by
+  `src/components/BulletinBox.jsx`; it cycles items and remembers each box's place across remounts (module Map).
+  Items come from `bulletinItems(shows, data, now)`: birthdays (Fri adds Sat/Sun, 29 Feb on 28 Feb in other years),
+  hires (7 days), news (6 max), albums (8 photos each). The editor shows sample items when a box has nothing.
+- **Staff** `/admin/staff` (`AdminStaff.jsx`, `StaffImportDialog.jsx`, `src/lib/staff.js`): collection `staff`
+  `{ name, department, birthday: 'MM-DD'|null, photo_url, photo_crop, active, candidate_id?, auto? }`. CSV import
+  matches by name and never wipes a filled cell. Marking someone hired adds or updates their staff row
+  (`syncStaff` in HireDialog); undoing a hire deletes it only if it was auto-made and has no birthday.
+- **News:** announcements have `show_in` ('strip' | 'bulletin' | 'both'; missing = strip), plus an optional
+  `headline` (60) and `photo_url`/`photo_crop` (`NewsFields.jsx`). The strip filters with `showsInStrip`.
+- **Event photos:** Announcements page tab "Event photos" (`AlbumsPanel.jsx`), collection `albums`
+  `{ title, photos: [{ url }], show_until, active, created_at }`. Photos over 2400 px are shrunk with `shrinkImage`
+  (firebase/uploads.js, shared with the upload page) and stored in `albums/`.
+- **Take turns:** `settings/board.rotation` `{ enabled, steps: [{ board, seconds 10–600 }] }` (`normalizeRotation`).
+  `/visual` follows every step's published layout, skips a board with nothing to show (`boardHasContent`,
+  `nextRotationBoard`) and fades 600 ms out and in. Never in `?preview=1` or the export. Settings > TV board
+  (`RotationPanel.jsx`), Dashboard "On the TV" text, Help updated.
+- `NativeDialog.jsx`: the shared `<dialog>` for Staff, import and album forms. Esc closes it only when nothing in it
+  has changed (`escCloses`) and no popup inside it (the crop) was open. Toasts raised while one is open draw under
+  its backdrop (dimmed but readable).
+- `uploadImage` shrinks every image it uploads (over 2400 px or 10 MB becomes a 2400 px JPEG).
+- Final review (opus): every Important finding and every deferred minor was fixed on 2026-12-18; the list is in the ledger.
+- **Needs the user (the throwaway account can't write):**
+  - a real staff import (CSV with name, department, birthday);
+  - one real hire, checking that it makes a Staff entry (and that Undo removes it);
+  - publishing the Bulletin board;
+  - turning on Take turns and watching `/visual`;
+  - one album upload, and one news post with a photo set to Bulletin or Both.
+- No rules deploy is needed: the generic rules already cover `staff`, `albums` and the `staff/`, `news/` and
+  `albums/` Storage folders.

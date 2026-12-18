@@ -17,7 +17,7 @@ const when = (iso) =>
 /* Settings > TV board: one card per board - whether it's on the TV (or a
    button to put it there), when it last went live, and whether the draft
    holds changes that aren't live yet. */
-export default function BoardStatusPanel({ liveBoard, onShow }) {
+export default function BoardStatusPanel({ liveBoard, rotating = false, onShow }) {
   const [history, setHistory] = useState([]);
   useEffect(() => subscribeBoardHistory(setHistory), []);
 
@@ -28,7 +28,8 @@ export default function BoardStatusPanel({ liveBoard, onShow }) {
           key={board}
           board={board}
           lastPublish={historyForBoard(history, board)[0]?.publishedAt}
-          onTv={liveBoard === board}
+          onTv={!rotating && liveBoard === board}
+          rotating={rotating}
           onShow={() => onShow(board)}
         />
       ))}
@@ -36,7 +37,7 @@ export default function BoardStatusPanel({ liveBoard, onShow }) {
   );
 }
 
-function BoardCard({ board, lastPublish, onTv, onShow }) {
+function BoardCard({ board, lastPublish, onTv, rotating, onShow }) {
   const [draft, setDraft] = useState(null);
   const [published, setPublished] = useState(null);
   useEffect(() => subscribeDraftLayout((l) => setDraft(layoutKey(l)), board), [board]);
@@ -48,7 +49,9 @@ function BoardCard({ board, lastPublish, onTv, onShow }) {
     <div className={`board-card${onTv ? ' is-live' : ''}`}>
       <div className="board-card-head">
         <strong>{BOARD_LABELS[board]}</strong>
-        {onTv ? (
+        {rotating ? (
+          <small className="board-card-hint">Taking turns. Turn off to pick one board.</small>
+        ) : onTv ? (
           <span className="board-status-pill">On the TV</span>
         ) : (
           <button type="button" className="secondary-button" onClick={onShow}>

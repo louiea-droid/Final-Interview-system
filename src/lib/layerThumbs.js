@@ -21,6 +21,10 @@ export function layerThumb(kind, element) {
   }
   if (kind === 'image') return element.url ? { type: 'photo', url: element.url } : ICON;
   if (kind === 'logo') return { type: 'photo', url: element.url || DEFAULT_LOGO };
+  if (kind === 'bulletin') {
+    const colour = fillColour(element.fill);
+    return colour ? { type: 'colour', colour } : ICON;
+  }
   if (kind === 'shape') {
     if (element.fill?.type === 'image') {
       const url = element.fill.url ?? element.photos?.[0]?.url;

@@ -6,6 +6,7 @@ import { DEFAULT_LAYOUT, isVisible, saveDraftLayout } from './boardLayout';
 import { MAX_TEXT_SIZE, MIN_TEXT_SIZE, clampTextSize } from './textStyle';
 import { DEFAULT_EXTRA_TEXT_STYLE, DEFAULT_TEXT_SIZES } from './textStyle';
 import { MEDIA_STROKE, createShape } from './shapeStyle';
+import { normalizeBulletins } from './bulletin';
 import { imageFill, normalizeFill, videoFill } from './fill';
 import { storage } from './firebase/storage';
 import { newestFirst } from './recentPhotos';
@@ -75,6 +76,7 @@ const LIST_BY_KIND = {
   shape: 'shapes',
   divider: 'dividers',
   card: 'cards',
+  bulletin: 'bulletins',
 };
 
 /* Kinds sized by `scale` × a base width: their node's layout size is pre-scale. */
@@ -111,6 +113,7 @@ function collectPositionedElements(layout) {
     ...layout.shapes.map((item) => ({ ...item, kind: 'shape' })),
     ...layout.dividers.map((item) => ({ kind: 'divider', ...item })),
     ...layout.cards.map((item) => ({ kind: 'card', ...item })),
+    ...layout.bulletins.map((item) => ({ ...item, kind: 'bulletin' })),
   ];
 }
 
@@ -435,6 +438,7 @@ export function useBoardLayoutEditor(
      doesn't drift (see resizeFromHandle). */
   function resizeLimits(kind, element, start, W, H) {
     if (kind === 'shape') return { minW: 0.004 * W, maxW: 2 * W, minH: 0.004 * H, maxH: 2 * H };
+    if (kind === 'bulletin') return { minW: 0.05 * W, maxW: W, minH: 0.05 * H, maxH: H };
     if (kind === 'card') return { minW: 0.03 * W, maxW: W, minH: 1, maxH: Infinity };
     if (kind === 'candidates' || kind === 'announcements') {
       return { minW: 0.08 * W, maxW: W, minH: 0.08 * H, maxH: H };
@@ -453,6 +457,7 @@ export function useBoardLayoutEditor(
 
   function sizePatch(kind, element, start, next, W, H) {
     switch (kind) {
+      case 'bulletin':
       case 'shape':
         return { width: (next.w / W) * 100, height: (next.h / H) * 100 };
       case 'candidates':
@@ -926,8 +931,8 @@ export function useBoardLayoutEditor(
 
   /* Replaces the fill of a text element (through its style) or of a shape. */
   function setFill(kind, id, fill) {
-    if (kind === 'shape') {
-      updateElement('shape', id, { fill });
+    if (kind === 'shape' || kind === 'bulletin') {
+      updateElement(kind, id, { fill });
       return;
     }
 
@@ -1132,6 +1137,15 @@ export function useBoardLayoutEditor(
     return shape.id;
   }
 
+  /* A Bulletin box in the middle of the board, showing everything. */
+  function addBulletin() {
+    const [box] = normalizeBulletins([{ id: crypto.randomUUID(), x: 50, y: 50, width: 30, height: 40 }]);
+    commitFrom((current) =>
+      appendLayer({ ...current, bulletins: [...current.bulletins, box] }, 'bulletin', box.id)
+    );
+    return box.id;
+  }
+
   function removeShape(id) {
     commitFrom((current) =>
       removeLayer(
@@ -1287,6 +1301,7 @@ export function useBoardLayoutEditor(
       images: [],
       videos: [],
       shapes: [],
+      bulletins: (defaultLayout.bulletins ?? []).map((box) => ({ ...box })),
       layerOrder: defaultLayout.layerOrder.map((entry) => ({ ...entry })),
     }));
     reportSuccess('Layout reset to the default. Ctrl+Z to undo.');
@@ -1556,6 +1571,8 @@ export function useBoardLayoutEditor(
     addShape,
     removeShape,
     updateShape: (id, patch) => updateElement('shape', id, patch),
+    addBulletin,
+    updateBulletin: (id, patch) => updateElement('bulletin', id, patch),
     /* the candidate board and the announcement strip are patched directly */
     updateElement,
     setStroke,

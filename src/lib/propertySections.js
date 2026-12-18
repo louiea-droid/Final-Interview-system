@@ -16,6 +16,8 @@ export const SECTION_NAMES = [
   'Cards',
   'This card',
   'Candidate cards',
+  'Shows',
+  'Timing',
   'Keyboard shortcuts',
 ];
 
@@ -24,6 +26,7 @@ const DEFAULT_OPEN = {
   shape: ['Fill', 'Position & size'],
   candidates: ['Cards', 'Position & size'],
   card: ['This card', 'Cards', 'Position & size'],
+  bulletin: ['Shows', 'Position & size'],
   board: [],
 };
 

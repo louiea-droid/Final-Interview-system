@@ -46,5 +46,8 @@ public/visual/      board artwork (logo, petals, background video)
   collections (and `submissions/` in Storage) are excluded from the public
   read in the rules. The link is managed in Settings; uploads wait in the
   Records "New uploads" inbox. Pure helpers: `src/lib/uploadSubmissions.js`.
+- Firestore `staff` (everyone in the company, for birthdays on the Bulletin
+  board) and `albums` (event photos) are public-read like candidates; see
+  `src/lib/staff.js` and `src/lib/bulletin.js`.
 - `resetLocalData()` in `localBackend.js` clears stored data and restores the
   sample candidates.

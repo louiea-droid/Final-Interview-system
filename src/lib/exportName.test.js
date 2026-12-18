@@ -12,3 +12,4 @@ assert.equal(exportFileName(new Date(2026, 11, 7), 'welcome'), 'welcome-board-20
 assert.equal(exportFileName(new Date(2026, 11, 7), 'candidates'), 'board-2026-12-07.png');
 
 console.log('exportName: all checks passed');
+assert.equal(exportFileName(new Date(2026, 10, 10), 'bulletin'), 'bulletin-board-2026-11-10.png');

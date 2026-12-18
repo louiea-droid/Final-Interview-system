@@ -40,3 +40,11 @@ export function renamedLayer(value, { name, autoLabel }) {
   const next = typed === null || typed === autoLabel ? undefined : typed;
   return next === (name ?? undefined) ? { change: false } : { change: true, name: next };
 }
+
+const BULLETIN_NAMES = { birthdays: 'Birthdays', hires: 'New hires', news: 'Company news', photos: 'Event photos' };
+
+/** A Bulletin box's name: what it shows when that's one kind, else "Bulletin box 2". */
+export function bulletinLayerName(shows, ordinal) {
+  const ticked = Object.keys(BULLETIN_NAMES).filter((kind) => shows?.[kind]);
+  return ticked.length === 1 ? BULLETIN_NAMES[ticked[0]] : `Bulletin box ${ordinal}`;
+}

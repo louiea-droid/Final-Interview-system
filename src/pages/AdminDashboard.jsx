@@ -29,6 +29,7 @@ import {
 } from '../lib/adminTime';
 import { isShownOnBoard as isCandidateShownOnBoard, nowKey, welcomeInterns } from '../lib/candidateVisibility';
 import { isShownOnBoard as isAnnouncementShownOnBoard, isUpcoming } from '../lib/announcementVisibility';
+import { showsInStrip } from '../lib/bulletin';
 import { isVisible, subscribeBoardLayout } from '../lib/boardLayout';
 import { isCarousel } from '../lib/shapeStyle';
 import CandidateDetailsModal from '../components/CandidateDetailsModal';
@@ -285,7 +286,7 @@ export default function AdminPage() {
   // under that same rule.
   const currentAnnouncement = useMemo(() => {
     const live = announcements
-      .filter(isAnnouncementShownOnBoard)
+      .filter((announcement) => isAnnouncementShownOnBoard(announcement) && showsInStrip(announcement))
       .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
 
     return live[0] ?? null;
@@ -320,12 +321,14 @@ export default function AdminPage() {
     };
   }, [candidates]);
 
-  const otherBoard = BOARDS.find((id) => id !== liveBoard);
+  const otherBoards = BOARDS.filter((id) => id !== liveBoard);
+  const rotation = boardSettings.rotation;
+  const turns = rotation.steps.map((step) => `${BOARD_LABELS[step.board]} ${step.seconds} s`).join(' · ');
   const greeting = greetingFor(Number(nowKey().slice(11, 13)));
 
-  function switchTv() {
-    saveBoardSettings({ ...boardSettings, liveBoard: otherBoard }).then(
-      () => showToast.success(`The TV now shows the ${BOARD_LABELS[otherBoard]}.`),
+  function switchTv(target) {
+    saveBoardSettings({ ...boardSettings, liveBoard: target }).then(
+      () => showToast.success(`The TV now shows the ${BOARD_LABELS[target]}.`),
       () => showToast.error('Could not switch the TV - check that you are signed in as an admin.')
     );
   }
@@ -337,7 +340,7 @@ export default function AdminPage() {
           <h1>{greeting}</h1>
           <p>
             {MANILA_DAY.format(new Date())} · {todaysCandidates.length}{' '}
-            {todaysCandidates.length === 1 ? 'interview' : 'interviews'} today · {BOARD_LABELS[liveBoard]} is on the TV
+            {todaysCandidates.length === 1 ? 'interview' : 'interviews'} today · {rotation.enabled ? 'the TV is taking turns' : `${BOARD_LABELS[liveBoard]} is on the TV`}
           </p>
         </div>
         <div className="dash-actions">
@@ -509,7 +512,7 @@ export default function AdminPage() {
             title="On the TV"
             subtitle={
               <>
-                {BOARD_LABELS[liveBoard]} · <span className="dash-live">Live</span>
+                {rotation.enabled ? `Taking turns: ${turns}` : BOARD_LABELS[liveBoard]} · <span className="dash-live">Live</span>
               </>
             }
             action={
@@ -528,12 +531,23 @@ export default function AdminPage() {
             <div className="visual-preview-frame-wrap dash-tv">
               <iframe src="/visual?preview=1" title="Visual board preview" className="visual-preview-frame" loading="lazy" />
             </div>
+            {rotation.enabled ? (
+              <p className="dash-note dash-switch">
+                The TV is taking turns. Turn it off in <Link to="/admin/settings" className="dash-link">Settings</Link> to pick one board.
+              </p>
+            ) : (
             <p className="dash-note dash-switch">
               Switch the TV to the{' '}
-              <button type="button" className="dash-link" onClick={switchTv}>
-                {BOARD_LABELS[otherBoard]}
-              </button>
+              {otherBoards.map((id, index) => (
+                <span key={id}>
+                  {index > 0 && ' or the '}
+                  <button type="button" className="dash-link" onClick={() => switchTv(id)}>
+                    {BOARD_LABELS[id]}
+                  </button>
+                </span>
+              ))}
             </p>
+            )}
           </DashCard>
 
           <DashCard

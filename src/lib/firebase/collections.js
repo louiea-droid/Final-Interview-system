@@ -17,6 +17,10 @@ export const boardLayoutDraftDoc = doc(db, 'settings', 'boardLayoutDraft');
 export const welcomeLayoutDoc = doc(db, 'settings', 'welcomeLayout');
 export const welcomeLayoutDraftDoc = doc(db, 'settings', 'welcomeLayoutDraft');
 
+/** The Bulletin board's published layout and draft. */
+export const bulletinLayoutDoc = doc(db, 'settings', 'bulletinLayout');
+export const bulletinLayoutDraftDoc = doc(db, 'settings', 'bulletinLayoutDraft');
+
 /** The announcement banner's typography (font, size, color, and so on). */
 export const announcementStyleDoc = doc(db, 'settings', 'announcementStyle');
 

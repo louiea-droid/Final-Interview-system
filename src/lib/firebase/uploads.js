@@ -43,19 +43,31 @@ export async function isLinkActive(code) {
   return snapshot.exists() && snapshot.data().active === true;
 }
 
-/** A photo over the 10 MB limit, shrunk to the Edit photos size as a JPEG; anything else as-is. */
-export async function prepareFile(file) {
-  if (!needsShrink(file.size)) return file;
+/**
+ * The photo as a JPEG at most SAVED_LONG_SIDE (2400) px on its long side.
+ * With keepIfFits, a photo already within that size (and under the 10 MB
+ * Storage limit) comes back untouched.
+ */
+export async function shrinkImage(file, { quality = 0.9, keepIfFits = false } = {}) {
   const bitmap = await createImageBitmap(file);
+  if (keepIfFits && !needsShrink(file.size) && Math.max(bitmap.width, bitmap.height) <= SAVED_LONG_SIDE) {
+    bitmap.close();
+    return file;
+  }
   const { width, height } = fitLongSide(bitmap.width, bitmap.height, SAVED_LONG_SIDE);
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
   if (!blob) throw new Error('Could not shrink the photo');
   return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+}
+
+/** A photo over the 10 MB limit, shrunk to the Edit photos size as a JPEG; anything else as-is. */
+export async function prepareFile(file) {
+  return needsShrink(file.size) ? shrinkImage(file) : file;
 }
 
 /** Sends one card: the photo to Storage, then its submission doc. */

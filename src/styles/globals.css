@@ -747,7 +747,8 @@ button {
   color: var(--text);
 }
 
-.ann-seg button[aria-pressed='true'] {
+.ann-seg button[aria-pressed='true'],
+.ann-seg button[aria-selected='true'] {
   background: rgba(255, 255, 255, 0.1);
   color: var(--text);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
@@ -1191,7 +1192,8 @@ button {
   background: #fff;
 }
 
-.admin-layout.light-mode .ann-seg button[aria-pressed='true'] {
+.admin-layout.light-mode .ann-seg button[aria-pressed='true'],
+.admin-layout.light-mode .ann-seg button[aria-selected='true'] {
   background: #f3e4e2;
   color: #2a1d1d;
   box-shadow: none;
@@ -3600,13 +3602,15 @@ svg {
 
 .record-edit-field {
   display: grid;
+  align-content: start;
   gap: 4px;
   min-width: 0;
 }
 
+/* Course gets the wider share; Status only holds a short select */
 .record-edit-field-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: 10px;
   min-width: 0;
 }
@@ -10090,4 +10094,545 @@ a.dash-kpi:hover {
   .dash-item .candidate-drag-handle {
     display: none;
   }
+}
+
+/* ---------- Native modal dialogs (NativeDialog.jsx) ---------- */
+.app-modal {
+  width: min(calc(100% - 40px), 440px);
+  max-width: none;
+  max-height: calc(100vh - 40px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #f2f2f2;
+  overflow: auto;
+}
+
+.app-modal-wide {
+  width: min(calc(100% - 40px), 680px);
+}
+
+.app-modal::backdrop {
+  background: rgba(0, 0, 0, 0.68);
+}
+
+.app-modal-body {
+  width: 100%;
+}
+
+.app-modal-body .confirmation-actions {
+  margin-top: 16px;
+}
+
+/* ---------- Staff page (AdminStaff.jsx) ---------- */
+.staff-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.staff-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.staff-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 16px 0;
+  color: var(--text-muted, #a3a3a3);
+  font-size: 12.5px;
+}
+
+.staff-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.staff-toolbar input[type='search'] {
+  flex: 1 1 200px;
+  max-width: 320px;
+}
+
+.staff-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 70px 80px auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-light);
+  font-size: 13px;
+}
+
+.staff-row:last-child {
+  border-bottom: 0;
+}
+
+.staff-birthday {
+  font-variant-numeric: tabular-nums;
+}
+
+.staff-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(163, 163, 163, 0.18);
+  font-size: 11.5px;
+}
+
+.staff-form {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.staff-form .form-label {
+  margin-top: 6px;
+}
+
+.staff-birthday-fields {
+  display: grid;
+  grid-template-columns: 1fr 90px;
+  gap: 8px;
+}
+
+.staff-photo-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.staff-photo-preview {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  overflow: hidden;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+}
+
+.staff-import-pick {
+  display: inline-flex;
+  margin-top: 12px;
+}
+
+.staff-import-summary {
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.staff-import-errors {
+  max-height: 160px;
+  overflow: auto;
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: #f2a7a7;
+  font-size: 12.5px;
+}
+
+.admin-layout.light-mode .app-modal {
+  color: #171717;
+}
+
+.admin-layout.light-mode .staff-import-errors {
+  color: #b42318;
+}
+
+@media (max-width: 620px) {
+  .staff-row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+  }
+
+  .staff-row > span:nth-of-type(2) {
+    display: none;
+  }
+
+  .staff-row .hired-row-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+.staff-form .settings-option span {
+  font-size: 13px;
+}
+
+/* ---------- Bulletin box (BulletinBox.jsx), on the TV and the editor canvas ---------- */
+.bulletin-box {
+  position: absolute;
+  inset: 0;
+  color: #fff;
+}
+
+.bulletin-item {
+  position: absolute;
+  inset: 0;
+  animation: bulletin-fade 400ms ease;
+}
+
+@keyframes bulletin-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.bulletin-sample-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(201, 160, 60, 0.9);
+  color: #1a0e22;
+  font: 600 11px/1.4 Inter, sans-serif;
+}
+
+.bulletin-person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4%;
+  height: 100%;
+  padding: 6%;
+  text-align: center;
+}
+
+.bulletin-person-wide {
+  flex-direction: row;
+  gap: 6%;
+  text-align: left;
+}
+
+.bulletin-avatar {
+  flex: none;
+  height: 46%;
+  aspect-ratio: 1;
+  border: 2px solid #c9a03c;
+  border-radius: 50%;
+  background-color: #4a2d55;
+  background-size: cover;
+}
+
+.bulletin-person-wide .bulletin-avatar {
+  height: 70%;
+}
+
+.bulletin-avatar-empty {
+  display: grid;
+  place-items: center;
+  color: #e7c66a;
+  font-family: 'Playfair Display', serif;
+}
+
+.bulletin-person-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3em;
+  min-width: 0;
+}
+
+.bulletin-person-wide .bulletin-person-text {
+  align-items: flex-start;
+}
+
+.bulletin-kicker {
+  color: #e7c66a;
+  letter-spacing: 0.04em;
+}
+
+.bulletin-name {
+  font-family: 'Playfair Display', serif;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.bulletin-dept {
+  padding: 0.15em 0.8em;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.bulletin-news {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.6em;
+  height: 100%;
+  padding: 7%;
+}
+
+.bulletin-headline {
+  color: #e7c66a;
+  font-family: 'Playfair Display', serif;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.bulletin-photo,
+.bulletin-photo-fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+img.bulletin-photo-fill {
+  object-fit: cover;
+  object-position: center;
+}
+
+.bulletin-photo-empty {
+  background: linear-gradient(135deg, #6b4a7a, #3b2a4a);
+}
+
+.bulletin-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+  padding: 4% 5%;
+  background: linear-gradient(transparent, rgba(10, 5, 14, 0.88) 35%);
+}
+
+.bulletin-band strong {
+  font-family: 'Playfair Display', serif;
+  color: #e7c66a;
+}
+
+/* ---------- Announcements: Bulletin fields (NewsFields.jsx) ---------- */
+.news-fields {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.news-fields-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.news-optional {
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.news-photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.news-photo .secondary-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.news-photo-preview {
+  width: 64px;
+  height: 40px;
+  border-radius: 4px;
+}
+
+.ann-place {
+  padding: 2px 8px;
+  border: 1px solid var(--border-light);
+  border-radius: 999px;
+  font-size: 11px;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+/* a mini 16:9 board: the Bulletin box's text is sized in cqh against it */
+.ann-bulletin-preview {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 6px;
+  background: radial-gradient(circle at 30% 20%, #3a1d44, #1a0e22 70%);
+  container-type: size;
+}
+
+/* ---------- Event photo albums (AlbumsPanel.jsx) ---------- */
+.ann-tabs {
+  align-self: flex-start;
+  margin: 0 0 14px;
+}
+
+.album-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.album-list .ann-group-title {
+  padding: 12px 16px 4px;
+}
+
+.album-row {
+  display: grid;
+  grid-template-columns: auto 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.album-cover {
+  width: 48px;
+  height: 36px;
+  border-radius: 6px;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+}
+
+.album-row-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.album-row-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.album-row-text small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.album-until {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.album-until > :first-child {
+  flex: 1;
+}
+
+.album-drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 72px;
+  padding: 12px;
+  border: 1.5px dashed var(--border);
+  border-radius: 10px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.album-drop:hover,
+.album-drop.is-over {
+  border-color: var(--gold, #d8b46a);
+  background: rgba(216, 180, 106, 0.08);
+  color: var(--text);
+}
+
+.album-thumbs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.album-thumbs li {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: 8px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.album-thumbs img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.album-thumb-actions {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 4px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.6));
+}
+
+.album-thumb-actions button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  cursor: pointer;
+}
+
+.album-thumb-actions button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ---------- Settings > TV board > Take turns (RotationPanel.jsx) ---------- */
+.rotation-steps {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  cursor: default;
+}
+
+.rotation-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-soft);
+  font-size: 12.5px;
+}
+
+.rotation-step > span:first-of-type {
+  min-width: 110px;
+}
+
+.settings-option input.rotation-seconds {
+  width: 72px;
+  height: 28px;
+  padding: 0 8px;
+}
+
+.rotation-note {
+  color: var(--text-soft);
+}
+
+.board-card-hint {
+  color: var(--text-muted);
+  font-size: 11.5px;
+  text-align: right;
 }

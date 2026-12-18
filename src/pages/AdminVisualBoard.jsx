@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlignCenter,
+  Newspaper,
   AlignLeft,
   AlignRight,
   Box as BoxIcon,
@@ -72,6 +73,7 @@ import {
   recordPublish,
   saveDraftLayout,
   saveTemplate,
+  updateTemplate,
   subscribeBoardHistory,
   subscribeTemplates,
 } from '../lib/boardLayout';
@@ -110,9 +112,11 @@ import { useDepartments } from '../lib/departments';
 import { departmentColor } from '../lib/hiring';
 import AnnouncementBanner from '../components/AnnouncementBanner';
 import ZigzagRule from '../components/ZigzagRule';
-import { subscribeAnnouncements, subscribeCandidates } from '../lib/firebaseBackend';
+import { subscribeAlbums, subscribeAnnouncements, subscribeCandidates, subscribeStaff } from '../lib/firebaseBackend';
+import BulletinBox, { bulletinBoxStyle } from '../components/BulletinBox';
+import { BULLETIN_KINDS, BULLETIN_KIND_LABELS, bulletinItems, sampleItems, showsInStrip } from '../lib/bulletin';
 import { addDays, boardCandidates, nowKey, welcomeInterns, welcomeSamples } from '../lib/candidateVisibility';
-import { BOARDS, BOARD_LABELS, BOX_LABELS, DETAIL_FIELD, EMPTY_TEXT, historyForBoard, layoutKey, normalizeBoard, welcomeSeed } from '../lib/boards';
+import { BOARDS, BOARD_LABELS, BOX_LABELS, DETAIL_FIELD, EMPTY_TEXT, bulletinSeed, historyForBoard, layoutKey, normalizeBoard, welcomeSeed } from '../lib/boards';
 import { DEFAULT_BOARD_SETTINGS, subscribeBoardSettings } from '../lib/boardSettings';
 import { isShownOnBoard as isAnnouncementShownOnBoard } from '../lib/announcementVisibility';
 import {
@@ -128,7 +132,7 @@ import { GuideLines, Rulers } from '../components/RulerGuides';
 import { addGuide, loadGuides, moveGuide, removeGuide, saveGuides } from '../lib/guides';
 import FloatingSelectionBar from '../components/FloatingSelectionBar';
 import { unionBounds } from '../lib/boardTransform';
-import { shapeLayerName, textLayerName } from '../lib/layerNames';
+import { bulletinLayerName, shapeLayerName, textLayerName } from '../lib/layerNames';
 import { pickImageFiles } from '../lib/imageFiles';
 import { exportFileName } from '../lib/exportName';
 import BarMenu from '../components/BarMenu';
@@ -188,13 +192,18 @@ const WELCOME_BOX = {
 
 /* "Reset board to default" on the Welcome board keeps its own heading. */
 const WELCOME_DEFAULT_LAYOUT = welcomeSeed(DEFAULT_LAYOUT);
+const BOARD_DEFAULT_LAYOUTS = {
+  candidates: DEFAULT_LAYOUT,
+  welcome: WELCOME_DEFAULT_LAYOUT,
+  bulletin: bulletinSeed(DEFAULT_LAYOUT),
+};
 
 /* The canvas zoom slider's range, as a percentage of "fit" - 100% already
    fills the stage exactly (see .vb-canvas in globals.css), so anything
    above that needs the stage's own scrollbar to see the rest of it. */
 /* Kinds a Layers row can delete - the logo and the two boxes are one of a
    kind, so they are hidden instead (Layers can show them again). */
-const DELETABLE_KINDS = new Set(['text', 'image', 'video', 'shape', 'divider', 'card']);
+const DELETABLE_KINDS = new Set(['text', 'image', 'video', 'shape', 'divider', 'card', 'bulletin']);
 
 const MIN_ZOOM = 25;
 const MAX_ZOOM = 150;
@@ -218,6 +227,8 @@ function propertiesTitle(kind, shape) {
       return shape ? shapeLabel(shape) : 'Shape';
     case 'divider':
       return 'Divider';
+    case 'bulletin':
+      return 'Bulletin box';
     default:
       return '';
   }
@@ -404,6 +415,8 @@ function BoardEditor({ board, clip, setClip }) {
   useEscape(() => setTemplateModal(null), templateModal === 'apply');
   useEscape(() => setHistoryOpen(false), historyOpen);
   const [templateName, setTemplateName] = useState('');
+  const [confirmUpdateId, setConfirmUpdateId] = useState(null);
+  useEffect(() => setConfirmUpdateId(null), [templateModal]);
   const [templates, setTemplates] = useState([]);
 
   // null until the first Firestore read resolves, so the dirty check below
@@ -424,7 +437,7 @@ function BoardEditor({ board, clip, setClip }) {
    */
   const editor = useBoardLayoutEditor(layout, setLayout, middleColumnRef, {
     persist: (next) => saveDraftLayout(next, board),
-    defaultLayout: board === 'welcome' ? WELCOME_DEFAULT_LAYOUT : DEFAULT_LAYOUT,
+    defaultLayout: BOARD_DEFAULT_LAYOUTS[board],
     onError: (error) => showToast.error(error.message),
     onSuccess: (message) => showToast.success(message),
     onProgress: (message) => {
@@ -448,7 +461,7 @@ function BoardEditor({ board, clip, setClip }) {
       if (cancelled) return;
       // A Welcome board with no draft yet starts from a seed of the candidate
       // board; storing it now keeps later candidate publishes from changing it.
-      if (!stored && board === 'welcome') saveDraftLayout(draft, board);
+      if (!stored && board !== 'candidates') saveDraftLayout(draft, board);
       setLayout(draft);
     });
     return () => {
@@ -485,7 +498,7 @@ function BoardEditor({ board, clip, setClip }) {
       if (cancelled) return;
       // A never-published Welcome board only shows a fallback on the TV, so
       // it counts as unpublished ('' never equals a layout's JSON).
-      setPublishedSnapshot(stored || board !== 'welcome' ? layoutKey(published) : '');
+      setPublishedSnapshot(stored || board === 'candidates' ? layoutKey(published) : '');
     });
     return () => {
       cancelled = true;
@@ -538,15 +551,32 @@ function BoardEditor({ board, clip, setClip }) {
     ? (person) => departmentColor(person.department, departments)
     : null;
 
+  const [rawAnnouncements, setRawAnnouncements] = useState([]);
+  useEffect(() => subscribeAnnouncements(setRawAnnouncements), []);
+  // the strip shows announcements placed in the strip (show_in); bulletin boxes pick their own
   useEffect(() => {
-    return subscribeAnnouncements((rows) => {
-      setAnnouncements(
-        rows
-          .filter(isAnnouncementShownOnBoard)
-          .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
-      );
-    });
-  }, []);
+    setAnnouncements(
+      rawAnnouncements
+        .filter((a) => isAnnouncementShownOnBoard(a) && showsInStrip(a))
+        .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+    );
+  }, [rawAnnouncements]);
+
+  /* Bulletin boxes: staff and albums are only fetched once a box exists. */
+  const hasBulletins = layout.bulletins.length > 0;
+  const [staff, setStaff] = useState([]);
+  const [albums, setAlbums] = useState([]);
+  useEffect(() => (hasBulletins ? subscribeStaff(setStaff) : undefined), [hasBulletins]);
+  useEffect(() => (hasBulletins ? subscribeAlbums(setAlbums) : undefined), [hasBulletins]);
+  const bulletinData = useMemo(
+    () => ({ staff, candidates: rawCandidates, announcements: rawAnnouncements, albums }),
+    [staff, rawCandidates, rawAnnouncements, albums]
+  );
+  /* What one box shows on the canvas: the real items for the previewed day, or samples when empty. */
+  function bulletinContent(box) {
+    const items = bulletinItems(box.shows, bulletinData, previewNow);
+    return items.length ? { items, sample: false } : { items: sampleItems(box.shows), sample: true };
+  }
 
   useEffect(() => subscribeAnnouncementStyle(setAnnouncementStyle), []);
 
@@ -1179,6 +1209,22 @@ function BoardEditor({ board, clip, setClip }) {
     deleteTemplate(id);
   }
 
+  // first click arms the button ("Replace?"), second click overwrites
+  async function handleUpdateTemplate(template) {
+    if (confirmUpdateId !== template.id) {
+      setConfirmUpdateId(template.id);
+      return;
+    }
+    setConfirmUpdateId(null);
+    try {
+      await updateTemplate(template.id, layout);
+      showToast.success(`Updated "${template.name}" with the current board.`);
+    } catch (error) {
+      console.warn('Could not update the template:', error);
+      showToast.error('Could not update the template.');
+    }
+  }
+
   async function publish() {
     setPublishing(true);
 
@@ -1332,7 +1378,7 @@ function BoardEditor({ board, clip, setClip }) {
     if (!clipboard.length) return;
     selectMany(editor.pasteSnapshots(clipboard));
     if (clip.from !== board) {
-      showToast.success(`Pasted from the ${clip.from === 'welcome' ? 'Welcome' : 'Candidate'} board.`);
+      showToast.success(`Pasted from the ${BOARD_LABELS[clip.from]}.`);
     }
   }
 
@@ -1444,11 +1490,13 @@ function BoardEditor({ board, clip, setClip }) {
     }
 
     if (entry.kind === 'candidates') {
+      if (board === 'bulletin') return null; // the Bulletin board has no people box or card slots
       if (!cardsScroll) return null;
       return { label: BOX_LABELS[board], Icon: UsersRound, element: layout.candidates };
     }
 
     if (entry.kind === 'card') {
+      if (board === 'bulletin') return null; // the Bulletin board has no people box or card slots
       const index = layout.cards.findIndex((item) => item.id === entry.id);
       if (cardsScroll || index < 0) return null;
       return { label: `Card ${index + 1}`, Icon: SquareUser, element: layout.cards[index] };
@@ -1493,6 +1541,13 @@ function BoardEditor({ board, clip, setClip }) {
       return { label: shapeLabels[index], Icon: SHAPE_ICONS[shape.kind] ?? Square, element: shape };
     }
 
+    if (entry.kind === 'bulletin') {
+      const index = layout.bulletins.findIndex((item) => item.id === entry.id);
+      if (index < 0) return null;
+      const box = layout.bulletins[index];
+      return { label: bulletinLayerName(box.shows, index + 1), Icon: Newspaper, element: box };
+    }
+
     return null;
   }
 
@@ -1534,6 +1589,7 @@ function BoardEditor({ board, clip, setClip }) {
     }
 
     if (entry.kind === 'card') {
+      if (board === 'bulletin') return null; // the Bulletin board has no people box or card slots
       const slot = cardSlots.find(({ card }) => card.id === entry.id);
       if (!slot || cardsScroll) return null;
       const { card, person, more } = slot;
@@ -1575,6 +1631,7 @@ function BoardEditor({ board, clip, setClip }) {
     }
 
     if (entry.kind === 'candidates') {
+      if (board === 'bulletin') return null;
       const box = layout.candidates;
       if (!isVisible(box) || !cardsScroll) return null;
 
@@ -1891,6 +1948,41 @@ function BoardEditor({ board, clip, setClip }) {
       );
     }
 
+    if (entry.kind === 'bulletin') {
+      const box = layout.bulletins.find((item) => item.id === entry.id);
+      if (!box || !isVisible(box)) return null;
+      const selectedOnCanvas = isSelected('bulletin', box.id);
+      const { left, top, width, height, transform, ...frameStyle } = bulletinBoxStyle(box);
+      const { items, sample } = bulletinContent(box);
+
+      return (
+        <div
+          key={box.id}
+          className={`vb-shape ${selectedOnCanvas ? 'selected' : ''} ${
+            isMultiSelected('bulletin', box.id) ? 'multi-selected' : ''
+          }`}
+          style={{ left, top, width, height, transform }}
+          data-vb-kind="bulletin"
+          data-vb-id={box.id}
+          onPointerDown={handlePointerDown('bulletin', box.id)}
+          onContextMenu={handleContextMenu('bulletin', box.id)}
+        >
+          <div className="vb-shape-fill" style={withOpacity(frameStyle, box)}>
+            <BulletinBox box={box} items={items} sample={sample} departments={departments} />
+          </div>
+
+          {selectedOnCanvas && !box.locked && (
+            <SelectionHandles
+              handles={ALL_HANDLES}
+              rotation={box.rotation}
+              onResize={(h) => editor.beginHandleResize('bulletin', box.id, h)}
+              onRotate={editor.beginRotate('bulletin', box.id)}
+            />
+          )}
+        </div>
+      );
+    }
+
     return null;
   }
 
@@ -1919,7 +2011,9 @@ function BoardEditor({ board, clip, setClip }) {
             ? selectedText
             : selected?.kind === 'divider'
               ? selectedDivider
-              : selectedShape;
+              : selected?.kind === 'bulletin'
+                ? layout.bulletins.find((box) => box.id === selected.id)
+                : selectedShape;
 
   const isTextSelected = selected?.kind === 'text';
   const shapeLabels = labelShapes(layout.shapes);
@@ -2216,6 +2310,19 @@ function BoardEditor({ board, clip, setClip }) {
               </div>
               {activePanel === 'elements' && (
                 <>
+                  <p className="vb-panel-label">Bulletin</p>
+                  <div className="vb-shape-grid">
+                    <button
+                      type="button"
+                      className="vb-shape-grid-button"
+                      title="Birthdays, new hires, company news and event photos, one at a time"
+                      onClick={() => select('bulletin', editor.addBulletin())}
+                    >
+                      <Newspaper size={16} />
+                      <span>Bulletin box</span>
+                    </button>
+                  </div>
+
                   <p className="vb-panel-label">Shapes</p>
                   <div className="vb-shape-grid">
                     {SHAPE_KINDS.filter((option) => option.value !== 'line').map((option) => {
@@ -2800,10 +2907,12 @@ function BoardEditor({ board, clip, setClip }) {
                 </p>
 
                 <div className="vb-board-links">
-                  <button type="button" className="secondary-button" onClick={() => select('candidates')}>
-                    <UsersRound size={13} />
-                    {BOX_LABELS[board]} settings
-                  </button>
+                  {board !== 'bulletin' && (
+                    <button type="button" className="secondary-button" onClick={() => select('candidates')}>
+                      <UsersRound size={13} />
+                      {BOX_LABELS[board]} settings
+                    </button>
+                  )}
                   <button type="button" className="secondary-button" onClick={() => select('announcements')}>
                     <Megaphone size={13} />
                     Announcement strip settings
@@ -3674,6 +3783,61 @@ function BoardEditor({ board, clip, setClip }) {
                   </PropertySection>
                 )}
 
+                {selected.kind === 'bulletin' && selectedElement && (
+                  <>
+                    <PropertySection {...sectionProps('Shows')}>
+                      <p className="vb-properties-hint">
+                        Shows one item at a time. Untick what this box shouldn't show; an empty box stays off the TV.
+                      </p>
+                      {BULLETIN_KINDS.map((kind) => (
+                        <label key={kind} className="settings-option settings-option-check" htmlFor={`vb-shows-${kind}`}>
+                          <input
+                            id={`vb-shows-${kind}`}
+                            type="checkbox"
+                            className="settings-checkbox"
+                            checked={selectedElement.shows[kind]}
+                            onChange={(event) =>
+                              editor.updateBulletin(selected.id, {
+                                shows: { ...selectedElement.shows, [kind]: event.target.checked },
+                              })
+                            }
+                          />
+                          <span>{BULLETIN_KIND_LABELS[kind]}</span>
+                        </label>
+                      ))}
+                    </PropertySection>
+
+                    <PropertySection {...sectionProps('Timing')}>
+                      <div className="form-group">
+                        <label className="form-label" htmlFor="vb-bulletin-seconds">
+                          Seconds per item
+                        </label>
+                        <NumberField
+                          id="vb-bulletin-seconds"
+                          className="form-input"
+                          min={3}
+                          max={60}
+                          step="1"
+                          decimals={0}
+                          value={selectedElement.seconds}
+                          onCommit={(next) =>
+                            editor.updateBulletin(selected.id, { seconds: Math.min(60, Math.max(3, next)) })
+                          }
+                        />
+                      </div>
+                    </PropertySection>
+
+                    <PropertySection {...sectionProps('Fill')}>
+                      <div className="form-group">
+                        <FillEditor
+                          fill={selectedElement.fill}
+                          onChange={(fill) => editor.setFill('bulletin', selected.id, fill)}
+                        />
+                      </div>
+                    </PropertySection>
+                  </>
+                )}
+
                 {(isTextSelected || selected.kind === 'shape') && (
                   <PropertySection {...sectionProps('Fill')}>
                     {(isTextSelected || selected.kind === 'shape') && (
@@ -3881,7 +4045,7 @@ function BoardEditor({ board, clip, setClip }) {
                     </>
                   )}
 
-                  {(selected.kind === 'image' || selected.kind === 'video') && (
+                  {(selected.kind === 'image' || selected.kind === 'video' || selected.kind === 'bulletin') && (
                     <BorderControls
                       stroke={selectedElement.stroke}
                       onChange={(patch) => editor.setStroke(selected.kind, selected.id, patch)}
@@ -3998,6 +4162,47 @@ function BoardEditor({ board, clip, setClip }) {
                 )}
 
                 <PropertySection {...sectionProps('Position & size')}>
+                  {selected.kind === 'bulletin' && selectedElement && (
+                    <div className="vb-field-row">
+                      <label htmlFor="vb-bulletin-width">
+                        W %
+                        <NumberField
+                          id="vb-bulletin-width"
+                          className="form-input"
+                          min="5"
+                          max="100"
+                          step="0.5"
+                          value={selectedElement.width}
+                          onCommit={(next) => editor.updateBulletin(selected.id, { width: Math.min(100, Math.max(5, next)) })}
+                        />
+                      </label>
+                      <label htmlFor="vb-bulletin-height">
+                        H %
+                        <NumberField
+                          id="vb-bulletin-height"
+                          className="form-input"
+                          min="5"
+                          max="100"
+                          step="0.5"
+                          value={selectedElement.height}
+                          onCommit={(next) => editor.updateBulletin(selected.id, { height: Math.min(100, Math.max(5, next)) })}
+                        />
+                      </label>
+                      <label htmlFor="vb-bulletin-rotation">
+                        Rotate
+                        <NumberField
+                          id="vb-bulletin-rotation"
+                          className="form-input"
+                          min="-180"
+                          max="180"
+                          decimals={0}
+                          value={selectedElement.rotation}
+                          onCommit={(next) => editor.updateBulletin(selected.id, { rotation: Math.min(180, Math.max(-180, next)) })}
+                        />
+                      </label>
+                    </div>
+                  )}
+
                   {selected.kind === 'shape' && (
                     <>
                       <div className="vb-field-row">
@@ -4227,6 +4432,7 @@ function BoardEditor({ board, clip, setClip }) {
                     selected.kind === 'video' ||
                     selected.kind === 'text' ||
                     selected.kind === 'shape' ||
+                    selected.kind === 'bulletin' ||
                     selected.kind === 'divider') && (
                     <button
                       type="button"
@@ -4375,6 +4581,14 @@ function BoardEditor({ board, clip, setClip }) {
                         onClick={() => handleApplyTemplate(template.id)}
                       >
                         Apply
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        onClick={() => handleUpdateTemplate(template)}
+                        title="Replace this template with the current board"
+                      >
+                        {confirmUpdateId === template.id ? 'Replace?' : 'Update'}
                       </button>
                       <button
                         type="button"

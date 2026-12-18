@@ -21,3 +21,7 @@ assert.equal(isSectionOpen('Fill', 'shape', { Fill: false }), false); // closed 
 assert.equal(isSectionOpen('Font', 'text', { Fill: false }), true); // other overrides don't leak
 
 console.log('propertySections: all checks passed');
+
+// Bulletin boxes open on what they show
+assert.deepEqual(defaultOpenSections('bulletin'), ['Shows', 'Position & size']);
+assert.ok(SECTION_NAMES.includes('Shows') && SECTION_NAMES.includes('Timing'));

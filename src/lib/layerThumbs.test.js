@@ -34,3 +34,6 @@ for (const kind of ['candidates', 'announcements', 'divider']) assert.deepEqual(
 assert.deepEqual(layerThumb('text', undefined), { type: 'icon' });
 
 console.log('layerThumbs: all checks passed');
+
+// Bulletin boxes: their fill colour
+assert.deepEqual(layerThumb('bulletin', { fill: solidFill('#2a1531') }), { type: 'colour', colour: '#2a1531' });

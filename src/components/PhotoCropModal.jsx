@@ -21,7 +21,7 @@ export default function PhotoCropModal({
   function handleSave() {
     if (!croppedArea) return;
     onSave(croppedArea);
-    showToast.success('Crop saved. Save the candidate to keep it.');
+    showToast.success('Crop saved. Click Save to keep it.');
     onClose();
   }
 

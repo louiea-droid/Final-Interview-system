@@ -1,0 +1,73 @@
+<style>
+  .tv{aspect-ratio:16/9;background:radial-gradient(circle at 30% 20%,#3a1d44,#1a0e22 70%);border:1px solid #c9a03c;border-radius:6px;position:relative;overflow:hidden;color:#fff;font-family:Arial,sans-serif;padding:3%;box-sizing:border-box;display:flex;flex-direction:column;gap:3%}
+  .tv h4{margin:0;font-family:Georgia,serif;color:#e7c66a;font-size:15px;letter-spacing:.04em}
+  .tv .k{font-size:8px;letter-spacing:.2em;color:#e7c66a;opacity:.8;text-transform:uppercase}
+  .ph{background:linear-gradient(135deg,#6b4a7a,#3b2a4a);border-radius:4px;display:flex;align-items:center;justify-content:center;color:#ffffffaa;font-size:9px}
+  .av{width:34px;height:34px;border-radius:50%;background:#8d6b9a;border:2px solid #c9a03c;flex:none}
+  .row{display:flex;align-items:center;gap:8px}
+  .nm{font-size:11px;font-weight:700}.dp{font-size:8px;opacity:.75}
+  .box{border:1px solid #c9a03c66;border-radius:4px;padding:6px;background:#ffffff08}
+  .dots{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);display:flex;gap:4px}.dots i{width:5px;height:5px;border-radius:50%;background:#fff5}.dots i:first-child{background:#e7c66a}
+  .card-image{padding:10px}
+</style>
+
+<h2>How should the Bulletin board fill the TV?</h2>
+<p class="subtitle">Staff walk past, so each layout is judged by what you can take in within 3 seconds from across the room. Click the one closest to what you picture.</p>
+
+<div class="cards">
+  <div class="card" data-choice="a" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="tv">
+        <div class="k">Happy birthday · 1 of 5</div>
+        <div style="flex:1;display:flex;gap:5%;align-items:center">
+          <div class="ph" style="width:38%;height:90%;border-radius:50%;aspect-ratio:1;width:auto">photo</div>
+          <div><h4 style="font-size:22px">Ana Reyes</h4><div class="dp" style="font-size:11px">Marketing</div><div style="margin-top:8px;font-size:12px;color:#e7c66a">🎂 Happy birthday!</div></div>
+        </div>
+        <div class="dots"><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A · One thing at a time</h3>
+      <p>Each post fills the screen for ~10 s, then the next: birthday, news, a few event photos, new hire. Biggest and easiest to read, but a passer-by sees only one item.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="b" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="tv" style="display:grid;grid-template-columns:1.3fr 1fr;grid-template-rows:1fr 1fr;gap:3%">
+        <div class="box" style="grid-row:span 2;display:flex;flex-direction:column;gap:4px"><div class="k">Event photos</div><div class="ph" style="flex:1">Christmas Party 2026 · slideshow</div></div>
+        <div class="box"><div class="k">Birthdays today</div><div class="row" style="margin-top:4px"><div class="av" style="width:22px;height:22px"></div><div><div class="nm">Ana Reyes</div><div class="dp">Marketing</div></div></div></div>
+        <div class="box"><div class="k">Company news</div><div class="nm" style="margin-top:4px">Office closed Dec 25</div><div class="dp">Back on Dec 26</div></div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B · Everything at once, in zones</h3>
+      <p>Fixed boxes for photos, birthdays, news (and new hires). Everything always visible, but each box is smaller, so harder to read from far away.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="c" onclick="toggleSelect(this)">
+    <div class="card-image">
+      <div class="tv" style="flex-direction:row;gap:3%">
+        <div style="flex:2.2;display:flex;flex-direction:column;gap:4px"><div class="k">Event photos · Christmas Party 2026</div><div class="ph" style="flex:1">big rotating feature: photos ↔ news</div></div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:6px">
+          <div class="box"><div class="k">🎂 Today</div><div class="row" style="margin-top:4px"><div class="av" style="width:24px;height:24px"></div><div><div class="nm">Ana Reyes</div><div class="dp">Marketing</div></div></div></div>
+          <div class="box"><div class="k">👋 New this week</div><div class="row" style="margin-top:4px"><div class="av" style="width:24px;height:24px"></div><div><div class="nm">Ben Cruz</div><div class="dp">Finance</div></div></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>C · Big feature + side rail (my pick)</h3>
+      <p>A large area rotates event photos and news; a rail keeps today's birthdays and new hires always on screen. People are what staff look for, so they never wait for them.</p>
+    </div>
+  </div>
+</div>
+
+<div class="section" style="margin-top:28px">
+  <h3>And the small version on the Candidate / Welcome boards</h3>
+  <p class="subtitle">The announcement strip grows into a box you place and size in the editor, cycling the same posts.</p>
+  <div class="tv" style="max-width:560px;flex-direction:row;gap:3%">
+    <div style="flex:2.3;display:grid;grid-template-columns:repeat(3,1fr);gap:6px"><div class="ph">candidate</div><div class="ph">candidate</div><div class="ph">candidate</div></div>
+    <div class="box" style="flex:1;display:flex;flex-direction:column;gap:4px"><div class="k">Bulletin</div><div class="ph" style="flex:1">🎂 Ana Reyes</div><div class="dp">cycles posts</div></div>
+  </div>
+</div>

@@ -2,6 +2,7 @@ import { Fragment, Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   BadgeCheck,
+  Users,
   CircleHelp,
   ClipboardList,
   LayoutDashboard,
@@ -34,6 +35,7 @@ function pageTitle(pathname) {
   if (pathname.startsWith('/admin/announcements')) return 'Announcements';
   if (pathname.startsWith('/admin/visual-board')) return 'Visual Board';
   if (pathname.startsWith('/admin/hired')) return 'Hired';
+  if (pathname.startsWith('/admin/staff')) return 'Staff';
   if (pathname.startsWith('/admin/records')) return 'Interviews';
   if (pathname.startsWith('/admin/history')) return 'Interviews';
   return 'Dashboard';
@@ -144,10 +146,10 @@ export default function AdminProtectedLayout() {
         <div className="logo-area">
           <img
             className="logo-icon"
-            src="/visual/HILLC-Petals.png"
-            alt="Hyacinth logo"
+            src="/visual/logo.png"
+            alt=""
           />
-          <div className="logo-text">Hyacinth</div>
+          <div className="logo-text" role="img" aria-label="Hyacinth" />
         </div>
 
         <div className="sidebar-section">
@@ -181,6 +183,16 @@ export default function AdminProtectedLayout() {
           >
             <BadgeCheck size={19} strokeWidth={2.1} />
             <span>Hired</span>
+          </NavLink>
+
+          <NavLink
+            className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
+            to="/admin/staff"
+            onClick={() => setSidebarOpen(false)}
+            title={collapsed ? 'Staff' : undefined}
+          >
+            <Users size={19} strokeWidth={2.1} />
+            <span>Staff</span>
           </NavLink>
 
           <NavLink

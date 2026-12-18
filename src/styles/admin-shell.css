@@ -43,15 +43,21 @@
   min-height: 46px;
 }
 
+/* Both crop /visual/logo.png (640x172): the flower is x 0-150, the word
+   HYACINTH x 160-637 / y 39-104; "HOLDINGS, INC." below it stays hidden. */
 .logo-icon {
-  width: 46px;
+  width: 40px;
   height: 46px;
   flex: 0 0 auto;
+  object-fit: cover;
+  object-position: left;
 }
 
 .logo-text {
-  font-size: 17px;
-  white-space: nowrap;
+  width: 130px;
+  height: 18px;
+  flex: 0 0 auto;
+  background: url('/visual/logo.png') no-repeat -43.6px -10.6px / 174.5px auto;
 }
 
 .sidebar-section {

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import FullscreenSwitch from "../components/FullscreenSwitch";
-import { subscribeAnnouncements, subscribeCandidates } from "../lib/firebaseBackend";
+import { subscribeAlbums, subscribeAnnouncements, subscribeCandidates, subscribeStaff } from "../lib/firebaseBackend";
+import BulletinBox, { bulletinBoxStyle } from "../components/BulletinBox";
+import { boardHasContent, bulletinItems, nextRotationBoard, showsInStrip } from "../lib/bulletin";
 import { boardCandidates, nowKey, welcomeInterns } from "../lib/candidateVisibility";
 import { DETAIL_FIELD, EMPTY_TEXT, boardFromSearch } from "../lib/boards";
 import { DEFAULT_BOARD_SETTINGS, subscribeBoardSettings } from "../lib/boardSettings";
@@ -166,10 +168,6 @@ export default function DisplayPage({ usePublished = true }) {
 
   useEffect(() => subscribeBoardSettings(setBoardSettings), []);
 
-  /* /visual shows whichever board the admin chose; the draft preview and the
-     export are told which one in the URL. */
-  const board = usePublished ? boardSettings.liveBoard : boardFromSearch(window.location.search);
-
   /* Export PNG (?export=1): the editor loads this page off-screen and asks it
      for a picture of itself - the capture code only loads in that case. */
   const [isExport] = useState(
@@ -203,6 +201,29 @@ export default function DisplayPage({ usePublished = true }) {
       typeof window !== "undefined" &&
       new URLSearchParams(window.location.search).get("preview") === "1"
   );
+
+  /* Taking turns (Settings > TV board): /visual itself only, never the
+     dashboard preview or the export. Every board in the turn is followed
+     live, so a switch never waits on a download. */
+  const rotation = boardSettings.rotation;
+  const rotating = usePublished && !isExport && !isPreviewEmbed && rotation.enabled;
+  const [stepIndex, setStepIndex] = useState(0);
+  const [turn, setTurn] = useState(0); // bumped when a turn stays on the same board, to restart its timer
+  const [fading, setFading] = useState(false);
+  const [rotationLayouts, setRotationLayouts] = useState({});
+  const stepBoards = rotation.steps.map((s) => s.board).join(",");
+  useEffect(() => {
+    if (!rotating) return undefined;
+    const stops = stepBoards
+      .split(",")
+      .map((name) => subscribeBoardLayout((next) => setRotationLayouts((all) => ({ ...all, [name]: next })), name));
+    return () => stops.forEach((stop) => stop());
+  }, [rotating, stepBoards]);
+  const step = rotation.steps[stepIndex] ?? rotation.steps[0];
+
+  /* /visual shows whichever board the admin chose (or the one whose turn it
+     is); the draft preview and the export are told which one in the URL. */
+  const board = rotating ? step.board : usePublished ? boardSettings.liveBoard : boardFromSearch(window.location.search);
 
   /*
    * =========================================================
@@ -277,7 +298,7 @@ export default function DisplayPage({ usePublished = true }) {
   const announcements = useMemo(
     () =>
       rawAnnouncements
-        .filter(isAnnouncementShownOnBoard)
+        .filter((a) => isAnnouncementShownOnBoard(a) && showsInStrip(a))
         .sort((a, b) => new Date(a.created_at) - new Date(b.created_at)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [rawAnnouncements, announcementsNow]
@@ -314,12 +335,68 @@ export default function DisplayPage({ usePublished = true }) {
      same way subscribeCandidates/subscribeAnnouncements work above.
   ========================================================= */
 
-  const [layout, setLayout] = useState(DEFAULT_LAYOUT);
+  const [ownLayout, setLayout] = useState(DEFAULT_LAYOUT);
+  const layout = rotating ? rotationLayouts[board] ?? ownLayout : ownLayout;
+
+  /* Bulletin boxes: staff and albums are only fetched while a box is shown.
+     Re-picked on the same 30 s tick, so birthdays and new hires roll over at
+     Manila midnight. */
+  const hasBulletins =
+    layout.bulletins.some(isVisible) ||
+    (rotating && Object.values(rotationLayouts).some((other) => other.bulletins.some(isVisible)));
+  const [staff, setStaff] = useState([]);
+  const [albums, setAlbums] = useState([]);
+  useEffect(() => (hasBulletins ? subscribeStaff(setStaff) : undefined), [hasBulletins]);
+  useEffect(() => (hasBulletins ? subscribeAlbums(setAlbums) : undefined), [hasBulletins]);
+  const bulletinData = useMemo(
+    () => ({ staff, candidates: rawCandidates, announcements: rawAnnouncements, albums }),
+    [staff, rawCandidates, rawAnnouncements, albums]
+  );
+  const bulletinNow = nowKey(new Date(announcementsNow));
 
   useEffect(() => {
-    if (isExport) return undefined;
+    if (isExport || rotating) return undefined;
     return usePublished ? subscribeBoardLayout(setLayout, board) : subscribeDraftLayout(setLayout, board);
-  }, [usePublished, isExport, board]);
+  }, [usePublished, isExport, rotating, board]);
+
+  /* Each turn: after its seconds, fade out (600 ms), move to the next board
+     that has something to show, fade back in. A board with nothing is
+     skipped; if none has anything, the first step shows. */
+  const hasContentRef = useRef(null);
+  hasContentRef.current = (name) =>
+    boardHasContent({
+      board: name,
+      layout: rotationLayouts[name],
+      candidates: rawCandidates,
+      bulletinData,
+      settings: boardSettings,
+      now: bulletinNow,
+    });
+  const stepSeconds = step.seconds;
+  useEffect(() => {
+    if (!rotating) return undefined;
+    let fadeTimer;
+    const timer = window.setTimeout(() => {
+      const next = nextRotationBoard(rotation.steps, stepIndex, hasContentRef.current);
+      if (next === stepIndex) {
+        setTurn((count) => count + 1);
+        return;
+      }
+      setFading(true);
+      fadeTimer = window.setTimeout(() => {
+        setStepIndex(next);
+        setFading(false);
+      }, 600);
+    }, stepSeconds * 1000);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(fadeTimer);
+      setFading(false); // a settings change mid-fade must never leave the board dark
+    };
+  }, [rotating, stepIndex, stepSeconds, turn, stepBoards]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (stepIndex >= rotation.steps.length) setStepIndex(0);
+  }, [stepIndex, rotation.steps.length]);
 
   /*
    * The board holds a 16:9 frame so that what the editor's canvas shows is
@@ -390,6 +467,7 @@ export default function DisplayPage({ usePublished = true }) {
 
   /* The candidate board, as a positioned and sized box. */
   function renderCandidatesLayer() {
+    if (board === "bulletin") return null; // the Bulletin board has no people box
     const box = layout.candidates;
     if (!isVisible(box) || !scrollsCards(box, board)) return null;
     if (boardSettings.hideEmptyCandidates && candidates.length === 0) return null;
@@ -481,6 +559,7 @@ export default function DisplayPage({ usePublished = true }) {
   /* One card slot, when the box doesn't scroll: the person it holds today,
      or nothing - an empty slot is left off the TV. */
   function renderCardLayer(id) {
+    if (board === "bulletin") return null;
     const box = layout.candidates;
     if (scrollsCards(box, board)) return null;
     const slots = assignSlots(layout.cards, candidates, {
@@ -535,6 +614,19 @@ export default function DisplayPage({ usePublished = true }) {
     if (entry.kind === "card") return renderCardLayer(entry.id);
     if (entry.kind === "candidates") return renderCandidatesLayer();
     if (entry.kind === "announcements") return renderAnnouncementsLayer();
+
+    if (entry.kind === "bulletin") {
+      const box = layout.bulletins.find((item) => item.id === entry.id);
+      if (!box || !isVisible(box)) return null;
+      const items = bulletinItems(box.shows, bulletinData, bulletinNow);
+      // an empty box stays off the TV altogether, frame included
+      if (!items.length) return null;
+      return (
+        <div key={box.id} className="absolute" style={withOpacity(bulletinBoxStyle(box), box)}>
+          <BulletinBox box={box} items={items} departments={departments} />
+        </div>
+      );
+    }
 
     if (entry.kind === "shape") {
       const shape = layout.shapes.find((item) => item.id === entry.id);
@@ -766,6 +858,8 @@ export default function DisplayPage({ usePublished = true }) {
       <div
         style={{
           containerType: "size",
+          opacity: rotating && fading ? 0 : 1,
+          transition: "opacity 600ms ease",
           ...(isPhonePortrait
             ? {
                 /* width and height swap which viewport axis they measure

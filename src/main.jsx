@@ -17,6 +17,7 @@ const AdminLayout = lazy(() => import('./pages/AdminLayout'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const AdminHistory = lazy(() => import('./pages/AdminHistory'));
 const AdminHired = lazy(() => import('./pages/AdminHired'));
+const AdminStaff = lazy(() => import('./pages/AdminStaff'));
 const AdminRecords = lazy(() => import('./pages/AdminRecords'));
 const AdminAnnouncements = lazy(() => import('./pages/AdminAnnouncements'));
 const AdminVisualBoard = lazy(() => import('./pages/AdminVisualBoard'));
@@ -65,6 +66,7 @@ createRoot(document.getElementById('root')).render(
             <Route index element={<AdminDashboard />} />
             <Route path="history" element={<AdminHistory />} />
             <Route path="hired" element={<AdminHired />} />
+            <Route path="staff" element={<AdminStaff />} />
             <Route path="records" element={<AdminRecords />} />
             <Route path="announcements" element={<AdminAnnouncements />} />
             <Route path="visual-board" element={<AdminVisualBoard />} />

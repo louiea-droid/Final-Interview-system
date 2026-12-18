@@ -527,6 +527,13 @@ export default function CandidatesPage() {
     }
   }
 
+  async function bulkShow(show) {
+    const n = selectedRows.length;
+    if (await updateCandidates(selectedRows.map((row) => row.id), { show_in_visual: show })) {
+      showToast.success(`${n} ${show ? 'shown on' : 'hidden from'} the board.`);
+    }
+  }
+
   /* ---- list / calendar ---- */
   const [view, setView] = useState('list');
   const calendarCounts = useMemo(() => {
@@ -1115,10 +1122,10 @@ export default function CandidatesPage() {
             <DateField value="" onChange={bulkMove} placeholder="Move to date…" />
           </div>
 
-          <button type="button" className="secondary-button" onClick={() => updateCandidates(selectedRows.map((r) => r.id), { show_in_visual: true })}>
+          <button type="button" className="secondary-button" onClick={() => bulkShow(true)}>
             Show on board
           </button>
-          <button type="button" className="secondary-button" onClick={() => updateCandidates(selectedRows.map((r) => r.id), { show_in_visual: false })}>
+          <button type="button" className="secondary-button" onClick={() => bulkShow(false)}>
             Hide from board
           </button>
           <button

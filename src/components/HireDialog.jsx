@@ -1,7 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
 import { firebaseClient } from '../lib/firebaseBackend';
 import { hirePatch, isHired, unhirePatch } from '../lib/hiring';
+import { staffFor, staffSyncAction } from '../lib/staff';
 import { useToast } from './ToastProvider';
+
+/* Keeps each saved hire's Staff entry in step (staffSyncAction). Returns the first error, or null. */
+async function syncStaff(items, patches) {
+  if (!items.length) return null;
+  let staff;
+  try {
+    staff = (await firebaseClient.from('staff').select()).data;
+  } catch (error) {
+    return error;
+  }
+  const writes = items.map((item) => {
+    const linked = staffFor(item, staff);
+    const action = staffSyncAction({ ...item, ...patches.get(item.id) }, patches.get(item.id), linked);
+    if (!action) return { error: null };
+    if (action.type === 'insert')
+      return firebaseClient.from('staff').insert({ ...action.values, created_at: new Date().toISOString() });
+    if (action.type === 'update') return firebaseClient.from('staff').update(action.values).eq('id', action.id);
+    return firebaseClient.from('staff').delete().eq('id', action.id);
+  });
+  return (await Promise.all(writes)).find((result) => result.error)?.error ?? null;
+}
 
 /*
  * Mark / edit / undo a hire, for one `candidate` or several `candidates`
@@ -28,7 +50,10 @@ export default function HireDialog({ candidate, candidates, suggestions = [], on
     const results = await Promise.all(
       [...patches].map(([id, next]) => firebaseClient.from('candidates').update(next).eq('id', id))
     );
+    const savedItems = list.filter((_, index) => !results[index].error);
+    const staffError = await syncStaff(savedItems, patches);
     setBusy(false);
+    if (staffError) showToast.error(`Hired, but the Staff list couldn't be updated: ${staffError.message}`);
     const failures = results.filter((result) => result.error);
     if (failures.length) {
       // the ones that did save still update the list, so it doesn't show stale statuses
