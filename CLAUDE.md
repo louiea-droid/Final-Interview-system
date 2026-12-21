@@ -782,3 +782,29 @@ ledger with every ruling `.superpowers/sdd/2026-12-18-bulletin-board/progress.md
   - one album upload, and one news post with a photo set to Bulletin or Both.
 - No rules deploy is needed: the generic rules already cover `staff`, `albums` and the `staff/`, `news/` and
   `albums/` Storage folders.
+
+## Session of 2026-12-21: all birthdays on one slide (built, uncommitted)
+Spec `docs/superpowers/specs/2026-12-21-bulletin-birthday-group-design.md`, plan `docs/superpowers/plans/2026-12-21-bulletin-birthday-group.md`.
+- Bulletin box option `groupBirthdays` ("Show all birthdays together" under Shows > Birthdays). Missing = on when the box is
+  40%+ of the board wide (`groupsBirthdays(box)`), so the big box groups and side boxes cycle. Grouped, `bulletinItems(..., group)`
+  emits one `{ type: 'birthdays', id: 'birthdays', people }` item; `BirthdayGroup` in BulletinBox.jsx draws a grid from
+  `birthdayGrid(count, w, h)`; 1 person uses the old single slide. Each celebrant shows the date (`birthdayDate('12-19')` → "Dec 19",
+  "Dec 19, Saturday" on Fridays), also on the single slide. Editor samples get the previewed day's date.
+- Final review (sonnet): no Critical/Important. Its 3 minors were fixed the same day: `birthdayCellLook(side)` (tested) gives text floors (all text shrinks together only below ~90 px cells),
+  drops the department tag in cells under 140 board px and sizes the photo to the room left; slide padding is in board px
+  (vertical % padding follows the width). Checked with 12 people in the big and a small box: no cell overflows.
+- Not verified: a real publish and `/visual` on a day with real birthdays (throwaway account can't write).
+
+## Session of 2026-12-21: templates per board (built, uncommitted)
+- Templates (`boardTemplates`) now carry `board`. `saveTemplate(name, layout, board)`, `updateTemplate(id, layout, board)`,
+  `patchTemplate(id, fields)` (rename / move). `templatesForBoard(templates, board)` in boards.js (tested) splits them into
+  `own` and `older` (no or unknown board). Older ones can't be sorted by content (candidate templates contain card slots too),
+  so they show on every board under "Older templates" with "Keep here" until the user moves each one.
+- Apply popup: this board's list, Rename (pencil or double-click; Esc cancels without closing), "Copy to…" another board,
+  Update on own templates. Apply's toast has Undo (`editor.undo`). The save popup says which board it saves to. Help updated.
+- Not verified: a real save/rename/keep/copy (throwaway account can't write). The user's 4 templates are all "older".
+
+- 2026-12-21: the Staff page is labelled **Birthdays** everywhere in the UI (sidebar, header, page heading, Help, hire toast); the route `/admin/staff`, collection `staff` and code names stay.
+- 2026-12-21: Bulletin box birthday title and date are fully styleable: `birthdayTitle` (60 chars, empty = none), `birthdayTitleStyle` / `birthdayDateStyle` (`normalizeLabelStyle` / `labelCss` in bulletin.js: font, weight, size 50-200 %, color, italic, underline, textCase, letterSpacing, shadow; missing key = default), `birthdayDateFormat` (`DATE_FORMATS`: short/long/dayFirst/numeric/none). Editor sections "Birthday title" / "Birthday date" with `LabelStyleFields.jsx`. Checked in the browser (editor canvas); not a real save.
+- 2026-12-21: Settings > "Header & sidebar" (was Header clocks) has "Auto-collapse the sidebar" (`src/lib/sidebarAuto.js`, localStorage `interview-sidebar-auto`, per browser). On: the rail stays 74px and opens on hover (150 ms delay) or keyboard focus, pushing the page aside (user asked; `.sidebar-auto` / `.sidebar-peek` in admin-shell.css); the Collapse button is hidden. Half-width Settings cards no longer stack checkbox rows. Checked in the browser.
+- 2026-12-21: Settings > Account has Change email / Change password (`AccountChangeForm.jsx`; `changeEmail` / `changePassword` in firebase/auth.js re-authenticate with the current password first; email uses `verifyBeforeUpdateEmail`, so it changes only after the link in the new inbox is clicked; rules use the UID, so admin rights are unaffected). Password change checked for real with a throwaway account; the email change was not sent for real. Sidebar rail: icons keep one padding in both states, labels fade (opacity), sidebar `overflow-x: hidden`, 0.26s ease-out.

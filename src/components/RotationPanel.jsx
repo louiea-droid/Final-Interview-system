@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { subscribeBoardLayout } from '../lib/boardLayout';
 import { BOARDS, BOARD_LABELS } from '../lib/boards';
-import { bulletinItems } from '../lib/bulletin';
+import { bulletinItems, groupsBirthdays } from '../lib/bulletin';
 import { nowKey } from '../lib/candidateVisibility';
 import { subscribeAlbums, subscribeAnnouncements, subscribeCandidates, subscribeStaff } from '../lib/firebaseBackend';
 import NumberField from './NumberField';
@@ -101,7 +101,7 @@ function CycleNotes({ steps }) {
     return steps.flatMap(({ board, seconds }) => {
       const boxes = (layouts[board]?.bulletins ?? [])
         .filter((box) => box.visible !== false)
-        .map((box) => ({ count: bulletinItems(box.shows, data, now).length, each: box.seconds }))
+        .map((box) => ({ count: bulletinItems(box.shows, data, now, groupsBirthdays(box)).length, each: box.seconds }))
         .filter((box) => box.count * box.each > seconds);
       if (!boxes.length) return [];
       const longest = boxes.reduce((a, b) => (b.count * b.each > a.count * a.each ? b : a));

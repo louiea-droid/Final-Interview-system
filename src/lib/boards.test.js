@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { layoutKey, normalizeBoard, boardFromSearch, historyForBoard, welcomeSeed, bulletinSeed, BOARDS, BOARD_LABELS, BOX_LABELS, EMPTY_TEXT, DETAIL_FIELD } from './boards.js';
+import { layoutKey, normalizeBoard, templatesForBoard, boardFromSearch, historyForBoard, welcomeSeed, bulletinSeed, BOARDS, BOARD_LABELS, BOX_LABELS, EMPTY_TEXT, DETAIL_FIELD } from './boards.js';
 
 assert.deepEqual(BOARDS, ['candidates', 'welcome', 'bulletin']);
 assert.equal(normalizeBoard('bulletin'), 'bulletin');
@@ -65,3 +65,10 @@ assert.deepEqual(busy.texts.map((t) => [t.id, t.x, t.y]), [['heading', 50, 12]])
 assert.deepEqual([busy.shapes, busy.images, busy.videos, busy.dividers], [[], [], [], []]);
 assert.deepEqual(busy.layerOrder.slice(0, 2).map((e) => e.id), [null, 'heading']);
 assert.equal(busy.layerOrder.length, 5);
+
+// templates: each board's own, plus older ones saved before templates had a board (shown on every board)
+const tpls = [{ id: 'a', board: 'welcome' }, { id: 'b' }, { id: 'c', board: 'candidates' }, { id: 'd', board: 'junk' }];
+assert.deepEqual(templatesForBoard(tpls, 'welcome').own.map((t) => t.id), ['a']);
+assert.deepEqual(templatesForBoard(tpls, 'welcome').older.map((t) => t.id), ['b', 'd']);
+assert.deepEqual(templatesForBoard(tpls, 'bulletin').own, []);
+assert.deepEqual(templatesForBoard([], 'candidates'), { own: [], older: [] });

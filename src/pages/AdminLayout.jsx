@@ -1,4 +1,4 @@
-import { Fragment, Suspense, useEffect, useState } from 'react';
+import { Fragment, Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   BadgeCheck,
@@ -22,6 +22,7 @@ import AdminSignOutButton from '../components/AdminSignOutButton';
 import CommandPalette from '../components/CommandPalette';
 import { formatCurrentTime } from '../lib/adminTime';
 import { useHeaderClocks } from '../lib/headerClocks';
+import { useSidebarAuto } from '../lib/sidebarAuto';
 
 const COLLAPSE_KEY = 'interview-sidebar-collapsed';
 
@@ -35,7 +36,7 @@ function pageTitle(pathname) {
   if (pathname.startsWith('/admin/announcements')) return 'Announcements';
   if (pathname.startsWith('/admin/visual-board')) return 'Visual Board';
   if (pathname.startsWith('/admin/hired')) return 'Hired';
-  if (pathname.startsWith('/admin/staff')) return 'Staff';
+  if (pathname.startsWith('/admin/staff')) return 'Birthdays';
   if (pathname.startsWith('/admin/records')) return 'Interviews';
   if (pathname.startsWith('/admin/history')) return 'Interviews';
   return 'Dashboard';
@@ -64,6 +65,33 @@ export default function AdminProtectedLayout() {
     }
   });
 
+
+  /*
+   * Auto-collapse (Settings): the rail opens over the page while the mouse
+   * rests on it (after a short pause, so passing over it does nothing) or
+   * while keyboard focus is inside it.
+   */
+  const autoCollapse = useSidebarAuto();
+  const [hovered, setHovered] = useState(false);
+  const [keyboardInside, setKeyboardInside] = useState(false);
+  const hoverTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
+  const peek = autoCollapse && (hovered || keyboardInside);
+  const railCollapsed = autoCollapse ? !peek : collapsed;
+  const sidebarEvents = autoCollapse
+    ? {
+        onMouseEnter: () => {
+          window.clearTimeout(hoverTimer.current);
+          hoverTimer.current = window.setTimeout(() => setHovered(true), 150);
+        },
+        onMouseLeave: () => {
+          window.clearTimeout(hoverTimer.current);
+          setHovered(false);
+        },
+        onFocus: (event) => event.target.matches(':focus-visible') && setKeyboardInside(true),
+        onBlur: (event) => !event.currentTarget.contains(event.relatedTarget) && setKeyboardInside(false),
+      }
+    : {};
   function toggleCollapsed() {
     setCollapsed((current) => {
       const next = !current;
@@ -129,7 +157,9 @@ export default function AdminProtectedLayout() {
   const layoutClasses = [
     'admin-layout',
     lightMode ? 'light-mode' : '',
-    collapsed ? 'sidebar-collapsed' : '',
+    railCollapsed ? 'sidebar-collapsed' : '',
+    autoCollapse ? 'sidebar-auto' : '',
+    peek ? 'sidebar-peek' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -141,7 +171,7 @@ export default function AdminProtectedLayout() {
           SIDEBAR
       ========================================= */}
 
-      <aside className={`sidebar ${sidebarOpen ? 'mobile-open' : ''}`}>
+      <aside className={`sidebar ${sidebarOpen ? 'mobile-open' : ''}`} {...sidebarEvents}>
 
         <div className="logo-area">
           <img
@@ -159,7 +189,7 @@ export default function AdminProtectedLayout() {
             to="/admin"
             end
             onClick={() => setSidebarOpen(false)}
-            title={collapsed ? 'Dashboard' : undefined}
+            title={railCollapsed ? 'Dashboard' : undefined}
           >
             <LayoutDashboard size={19} strokeWidth={2.1} />
             <span>Dashboard</span>
@@ -169,7 +199,7 @@ export default function AdminProtectedLayout() {
             className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
             to="/admin/records"
             onClick={() => setSidebarOpen(false)}
-            title={collapsed ? 'Interviews' : undefined}
+            title={railCollapsed ? 'Interviews' : undefined}
           >
             <ClipboardList size={19} strokeWidth={2.1} />
             <span>Interviews</span>
@@ -179,7 +209,7 @@ export default function AdminProtectedLayout() {
             className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
             to="/admin/hired"
             onClick={() => setSidebarOpen(false)}
-            title={collapsed ? 'Hired' : undefined}
+            title={railCollapsed ? 'Hired' : undefined}
           >
             <BadgeCheck size={19} strokeWidth={2.1} />
             <span>Hired</span>
@@ -189,17 +219,17 @@ export default function AdminProtectedLayout() {
             className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
             to="/admin/staff"
             onClick={() => setSidebarOpen(false)}
-            title={collapsed ? 'Staff' : undefined}
+            title={railCollapsed ? 'Birthdays' : undefined}
           >
             <Users size={19} strokeWidth={2.1} />
-            <span>Staff</span>
+            <span>Birthdays</span>
           </NavLink>
 
           <NavLink
             className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
             to="/admin/announcements"
             onClick={() => setSidebarOpen(false)}
-            title={collapsed ? 'Announcements' : undefined}
+            title={railCollapsed ? 'Announcements' : undefined}
           >
             <Megaphone size={19} strokeWidth={2.1} />
             <span>Announcements</span>
@@ -209,7 +239,7 @@ export default function AdminProtectedLayout() {
             className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
             to="/admin/visual-board"
             onClick={() => setSidebarOpen(false)}
-            title={collapsed ? 'Visual Board' : undefined}
+            title={railCollapsed ? 'Visual Board' : undefined}
           >
             <LayoutTemplate size={19} strokeWidth={2.1} />
             <span>Visual Board</span>
@@ -219,7 +249,7 @@ export default function AdminProtectedLayout() {
             className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
             to="/admin/settings"
             onClick={() => setSidebarOpen(false)}
-            title={collapsed ? 'Settings' : undefined}
+            title={railCollapsed ? 'Settings' : undefined}
           >
             <Settings size={19} strokeWidth={2.1} />
             <span>Settings</span>
@@ -229,7 +259,7 @@ export default function AdminProtectedLayout() {
             className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
             to="/admin/help"
             onClick={() => setSidebarOpen(false)}
-            title={collapsed ? 'Help' : undefined}
+            title={railCollapsed ? 'Help' : undefined}
           >
             <CircleHelp size={19} strokeWidth={2.1} />
             <span>Help</span>
@@ -255,6 +285,7 @@ export default function AdminProtectedLayout() {
 
           <span className="sidebar-separator" aria-hidden="true" />
 
+          {!autoCollapse && (
           <button
             type="button"
             className="sidebar-link sidebar-collapse-toggle"
@@ -270,6 +301,7 @@ export default function AdminProtectedLayout() {
             )}
             <span>{collapsed ? 'Expand' : 'Collapse'}</span>
           </button>
+          )}
 
           <AdminSignOutButton />
         </div>

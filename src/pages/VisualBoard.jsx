@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import FullscreenSwitch from "../components/FullscreenSwitch";
 import { subscribeAlbums, subscribeAnnouncements, subscribeCandidates, subscribeStaff } from "../lib/firebaseBackend";
 import BulletinBox, { bulletinBoxStyle } from "../components/BulletinBox";
-import { boardHasContent, bulletinItems, nextRotationBoard, showsInStrip } from "../lib/bulletin";
+import { boardHasContent, bulletinItems, groupsBirthdays, nextRotationBoard, showsInStrip } from "../lib/bulletin";
 import { boardCandidates, nowKey, welcomeInterns } from "../lib/candidateVisibility";
 import { DETAIL_FIELD, EMPTY_TEXT, boardFromSearch } from "../lib/boards";
 import { DEFAULT_BOARD_SETTINGS, subscribeBoardSettings } from "../lib/boardSettings";
@@ -618,7 +618,7 @@ export default function DisplayPage({ usePublished = true }) {
     if (entry.kind === "bulletin") {
       const box = layout.bulletins.find((item) => item.id === entry.id);
       if (!box || !isVisible(box)) return null;
-      const items = bulletinItems(box.shows, bulletinData, bulletinNow);
+      const items = bulletinItems(box.shows, bulletinData, bulletinNow, groupsBirthdays(box));
       // an empty box stays off the TV altogether, frame included
       if (!items.length) return null;
       return (

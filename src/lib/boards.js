@@ -28,6 +28,16 @@ export function layoutKey(value) {
 export const historyForBoard =(entries, board) =>
   entries.filter((e) => normalizeBoard(e.board) === board);
 
+/**
+ * A board's own templates, and the older ones saved before templates had a
+ * board. Those can't be told apart by content, so they show on every board
+ * until someone keeps them on one.
+ */
+export const templatesForBoard = (templates, board) => ({
+  own: templates.filter((t) => t.board === board),
+  older: templates.filter((t) => !BOARDS.includes(t.board)),
+});
+
 export const welcomeSeed = (layout) => ({
   ...layout,
   texts: layout.texts.map((t) => (t.id === 'heading' ? { ...t, text: 'Welcome to the team' } : t)),

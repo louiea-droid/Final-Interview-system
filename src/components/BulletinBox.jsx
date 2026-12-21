@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import CandidatePhoto from './CandidatePhoto';
-import { nextItemId } from '../lib/bulletin';
+import { birthdayCellLook, birthdayDate, birthdayGrid, birthdayHeading, labelCss, nextItemId } from '../lib/bulletin';
 import { boardPx } from '../lib/candidateCard';
 import { fillBoxCss } from '../lib/fill';
 import { departmentColor } from '../lib/hiring';
@@ -61,14 +61,114 @@ export default function BulletinBox({ box, items, sample = false, departments })
   return (
     <div className="bulletin-box">
       <div key={current.id} className="bulletin-item">
-        <Item item={current} size={size} wide={wide} departments={departments} />
+        {current.type === 'birthdays' && current.people.length > 1 ? (
+          <BirthdayGroup box={box} people={current.people} departments={departments} />
+        ) : (
+          <Item item={single(current)} size={size} wide={wide} departments={departments} box={box} />
+        )}
       </div>
       {sample && <span className="bulletin-sample-badge">Sample</span>}
     </div>
   );
 }
 
-function Item({ item, size, wide, departments }) {
+/* A celebrant's date, plus the weekend day on a Friday: "Dec 19, Saturday". */
+const when = (person, label, box) => [birthdayDate(person.birthday, box.birthdayDateFormat), label].filter(Boolean).join(', ');
+
+/* A one-person birthday group draws as today's single birthday slide. */
+const single = (item) =>
+  item.type === 'birthdays' ? { type: 'birthday', id: item.id, ...item.people[0] } : item;
+
+/* A label look as inline CSS, its size as a share of the size around it. */
+const lookCss = (look = {}) => ({ ...labelCss(look), ...(look.size ? { fontSize: `${look.size / 100}em` } : {}) });
+
+/* The birthday title and date, each in its own look; the date only when shown. */
+function BirthdayKicker({ box, date }) {
+  const heading = birthdayHeading(box.birthdayTitle, Boolean(date));
+  return (
+    <>
+      {heading && <span style={lookCss(box.birthdayTitleStyle)}>{heading}</span>}
+      {heading && date && ' · '}
+      {date && <span style={lookCss(box.birthdayDateStyle)}>{date}</span>}
+    </>
+  );
+}
+
+/*
+ * Everyone with a birthday on one slide: a heading over a grid sized to the
+ * count (birthdayGrid). Sizes come from birthdayCellLook (floors, tag dropped in tiny cells), so more
+ * people means smaller photos and names, and nothing leaves the box.
+ */
+function BirthdayGroup({ box, people, departments }) {
+  const width = box.width * 19.2 * 0.92; // board px inside the padding
+  const height = box.height * 10.8 * 0.9;
+  const title = Math.min(34, height * 0.07);
+  const { cols, rows } = birthdayGrid(people.length, width, height - title * 1.8);
+  const side = Math.min(width / cols, (height - title * 1.8) / rows);
+  const look = birthdayCellLook(side);
+  return (
+    <div
+      className="bulletin-group"
+      style={{
+        padding: `${boardPx(box.height * 10.8 * 0.05)} ${boardPx(box.width * 19.2 * 0.04)}`,
+        gap: boardPx(title * 0.5),
+      }}
+    >
+      <span className="bulletin-kicker" style={{ fontSize: boardPx(title) }}>
+        <BirthdayKicker box={box} date="" />
+      </span>
+      <div
+        className="bulletin-grid"
+        style={{
+          gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+        }}
+      >
+        {people.map(({ person, label }) => {
+          const color = person.department ? departmentColor(person.department, departments) : null;
+          return (
+            <div
+              key={person.id}
+              className="bulletin-cell"
+              style={{ gap: boardPx(look.gap), padding: boardPx(side * 0.04) }}
+            >
+              {person.photo_url ? (
+                <div className="bulletin-avatar bulletin-cell-avatar" style={{ height: boardPx(look.avatar) }}>
+                  <CandidatePhoto className="bulletin-cell-photo" url={person.photo_url} crop={person.photo_crop} alt="" />
+                </div>
+              ) : (
+                <div
+                  className="bulletin-avatar bulletin-cell-avatar bulletin-avatar-empty"
+                  style={{ height: boardPx(look.avatar), fontSize: boardPx(look.avatar * 0.43) }}
+                >
+                  {(person.name || '?').trim().charAt(0)}
+                </div>
+              )}
+              <strong className="bulletin-name bulletin-cell-name" style={{ fontSize: boardPx(look.name) }}>
+                {person.name}
+              </strong>
+              {when(person, label, box) && (
+                <span className="bulletin-kicker bulletin-cell-line" style={{ fontSize: boardPx(look.date) }}>
+                  <span style={lookCss(box.birthdayDateStyle)}>{when(person, label, box)}</span>
+                </span>
+              )}
+              {person.department && look.showDept && (
+                <span
+                  className="bulletin-dept bulletin-cell-line"
+                  style={{ fontSize: boardPx(look.dept), ...(color ? { background: color[0], color: color[1] } : {}) }}
+                >
+                  {person.department}
+                </span>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Item({ item, size, wide, departments, box }) {
   if (item.type === 'birthday' || item.type === 'hire') {
     const person = item.person;
     const color = person.department ? departmentColor(person.department, departments) : null;
@@ -84,7 +184,7 @@ function Item({ item, size, wide, departments }) {
         <div className="bulletin-person-text">
           <span className="bulletin-kicker" style={{ fontSize: size(0.06, 26) }}>
             {item.type === 'birthday'
-              ? `🎂 Happy birthday${item.label ? ` · ${item.label}` : '!'}`
+              ? <BirthdayKicker box={box} date={when(person, item.label, box)} />
               : '👋 Welcome to the team'}
           </span>
           <strong className="bulletin-name" style={{ fontSize: size(0.11, 64) }}>{person.name}</strong>

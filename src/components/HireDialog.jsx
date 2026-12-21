@@ -53,7 +53,7 @@ export default function HireDialog({ candidate, candidates, suggestions = [], on
     const savedItems = list.filter((_, index) => !results[index].error);
     const staffError = await syncStaff(savedItems, patches);
     setBusy(false);
-    if (staffError) showToast.error(`Hired, but the Staff list couldn't be updated: ${staffError.message}`);
+    if (staffError) showToast.error(`Hired, but the Birthdays list couldn't be updated: ${staffError.message}`);
     const failures = results.filter((result) => result.error);
     if (failures.length) {
       // the ones that did save still update the list, so it doesn't show stale statuses

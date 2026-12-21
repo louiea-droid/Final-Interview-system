@@ -104,12 +104,12 @@ export default function AdminStaff() {
             <div className="panel-title-icon">
               <Users size={14} />
             </div>
-            <h2 className="panel-title">Staff</h2>
+            <h2 className="panel-title">Birthdays</h2>
           </div>
           <div className="staff-actions">
             {toBackfill.length > 0 && (
               <button type="button" className="secondary-button" disabled={backfilling} onClick={backfill}>
-                Add hired people to Staff ({toBackfill.length})
+                Add hired people ({toBackfill.length})
               </button>
             )}
             <button type="button" className="secondary-button" onClick={() => setImporting(true)}>

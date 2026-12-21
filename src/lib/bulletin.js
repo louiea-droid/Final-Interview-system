@@ -5,7 +5,8 @@
 import { isShownOnBoard } from './announcementVisibility.js';
 import { BOARDS } from './boards.js';
 import { addDays, boardCandidates, welcomeInterns } from './candidateVisibility.js';
-import { normalizeFill, solidFill } from './fill.js';
+import { normalizeFill, normalizeHex, solidFill } from './fill.js';
+import { CASE_OPTIONS, FONT_STACKS, SHADOW_FILTERS, WEIGHT_OPTIONS } from './textStyle.js';
 import { cleanLayerName } from './layerNames.js';
 import { normalizeOpacity } from './opacity.js';
 import { normalizeStroke } from './shapeStyle.js';
@@ -99,13 +100,17 @@ export function liveAlbums(albums, dayKey) {
 /**
  * Everything one box cycles through, in order: birthdays, new hires, news,
  * then event photos (each album capped at 8). `now` is "YYYY-MM-DD HH:MM".
+ * With `group`, all the birthdays are one item (see groupsBirthdays).
  */
-export function bulletinItems(shows, data, now) {
+export function bulletinItems(shows, data, now, group = false) {
   const day = now.slice(0, 10);
   const items = [];
   if (shows.birthdays) {
-    for (const { person, label } of birthdaysOn(data.staff, day)) {
-      items.push({ type: 'birthday', id: `birthday-${person.id}`, person, label });
+    const people = birthdaysOn(data.staff, day);
+    if (group) {
+      if (people.length) items.push({ type: 'birthdays', id: 'birthdays', people });
+    } else {
+      for (const { person, label } of people) items.push({ type: 'birthday', id: `birthday-${person.id}`, person, label });
     }
   }
   if (shows.hires) {
@@ -140,9 +145,144 @@ const SAMPLES = {
   photos: { type: 'photo', title: 'Event photos', url: null },
 };
 
-/** Stand-in items so an empty box can still be designed in the editor (never on the TV). */
-export const sampleItems = (shows) =>
-  BULLETIN_KINDS.filter((kind) => shows[kind]).map((kind) => ({ ...SAMPLES[kind], id: `sample-${kind}` }));
+const SAMPLE_BIRTHDAYS = {
+  type: 'birthdays',
+  people: [
+    { person: { id: 'sample-1', name: 'Ana Reyes', department: 'Marketing' }, label: null },
+    { person: { id: 'sample-2', name: 'Ben Cruz', department: 'Finance' }, label: null },
+    { person: { id: 'sample-3', name: 'Carla Santos', department: 'HR' }, label: null },
+  ],
+};
+
+const withBirthday = (entry, monthDay) => ({ ...entry, person: { ...entry.person, birthday: monthDay } });
+
+/**
+ * Stand-in items so an empty box can still be designed in the editor (never on the TV).
+ * Sample celebrants get `monthDay` ("MM-DD", the previewed day) as their birthday.
+ */
+export function sampleItems(shows, group = false, monthDay = null) {
+  return BULLETIN_KINDS.filter((kind) => shows[kind]).map((kind) => {
+    if (kind !== 'birthdays') return { ...SAMPLES[kind], id: `sample-${kind}` };
+    const item = group
+      ? { ...SAMPLE_BIRTHDAYS, people: SAMPLE_BIRTHDAYS.people.map((entry) => withBirthday(entry, monthDay)) }
+      : withBirthday(SAMPLES.birthdays, monthDay);
+    return { ...item, id: `sample-${kind}` };
+  });
+}
+
+/**
+ * Sizes (board px) inside one birthday grid cell of `side` board px. Text has
+ * a floor so it stays readable on the TV; the department tag is dropped in
+ * cells under 140 px; the photo takes whatever height the text leaves, so the
+ * stack (photo, 2-line name, date, tag, gaps) never overflows 92% of the cell.
+ * In cells too small for even the floors (about 20+ people in a small box),
+ * all the text shrinks together just enough to fit.
+ */
+export function birthdayCellLook(side) {
+  const showDept = side >= 140;
+  const want = {
+    name: Math.min(48, Math.max(14, side * 0.11)),
+    date: Math.min(22, Math.max(11, side * 0.06)),
+    dept: Math.min(20, Math.max(10, side * 0.05)),
+    gap: side * 0.03,
+  };
+  const height = (s) => s.name * 2.5 + s.date * 1.4 + (showDept ? s.dept * 1.8 : 0) + s.gap * 3;
+  const fit = Math.min(1, (side * 0.92) / height(want));
+  const floor2 = (n) => Math.floor(n * 100) / 100;
+  const look = {
+    name: floor2(want.name * fit),
+    date: floor2(want.date * fit),
+    dept: floor2(want.dept * fit),
+    gap: floor2(want.gap * fit),
+  };
+  const avatar = floor2(Math.max(0, Math.min(260, side * 0.46, side * 0.92 - height(look))));
+  return { avatar, ...look, showDept };
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export const DATE_FORMATS = [
+  { value: 'short', label: 'Dec 19' },
+  { value: 'long', label: 'December 19' },
+  { value: 'dayFirst', label: '19 Dec' },
+  { value: 'numeric', label: '12/19' },
+  { value: 'none', label: 'Hide the date' },
+];
+const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** A stored birthday "MM-DD" in one of DATE_FORMATS (default "Dec 19"); '' when missing, unreadable or hidden. */
+export function birthdayDate(monthDay, format = 'short') {
+  const match = /^(\d{2})-(\d{2})$/.exec(monthDay ?? '');
+  const m = match ? Number(match[1]) : 0;
+  const d = match ? Number(match[2]) : 0;
+  if (!MONTHS[m - 1] || format === 'none') return '';
+  if (format === 'long') return `${LONG_MONTHS[m - 1]} ${d}`;
+  if (format === 'dayFirst') return `${d} ${MONTHS[m - 1]}`;
+  if (format === 'numeric') return `${m}/${d}`;
+  return `${MONTHS[m - 1]} ${d}`;
+}
+
+export const DEFAULT_BIRTHDAY_TITLE = '🎂 Happy birthday!';
+
+/** The box's birthday title (default when unset); a trailing "!" goes when a date follows it. */
+export function birthdayHeading(title, hasDate) {
+  const text = typeof title === 'string' ? title : DEFAULT_BIRTHDAY_TITLE;
+  return hasDate ? text.replace(/!+\s*$/, '').trimEnd() : text;
+}
+
+/* The look of the birthday title or date: every key optional, missing = the board's default. */
+export function normalizeLabelStyle(raw) {
+  if (!raw || typeof raw !== 'object') return {};
+  const out = {};
+  if (FONT_STACKS[raw.font]) out.font = raw.font;
+  if (WEIGHT_OPTIONS.some((o) => o.value === raw.weight)) out.weight = raw.weight;
+  if (Number.isFinite(raw.size)) out.size = Math.round(Math.min(200, Math.max(50, raw.size)));
+  const color = normalizeHex(raw.color);
+  if (color) out.color = color;
+  if (typeof raw.italic === 'boolean') out.italic = raw.italic;
+  if (typeof raw.underline === 'boolean') out.underline = raw.underline;
+  if (CASE_OPTIONS.some((o) => o.value === raw.textCase)) out.textCase = raw.textCase;
+  if (Number.isFinite(raw.letterSpacing)) out.letterSpacing = Math.min(0.4, Math.max(-0.05, raw.letterSpacing));
+  if (SHADOW_FILTERS[raw.shadow]) out.shadow = raw.shadow;
+  return out;
+}
+
+/** Inline CSS for a label look (size is applied by the caller, as a % of its own size). */
+export function labelCss(look) {
+  return {
+    ...(look.font ? { fontFamily: FONT_STACKS[look.font] } : {}),
+    ...(look.weight ? { fontWeight: look.weight } : {}),
+    ...(look.color ? { color: look.color } : {}),
+    ...(look.italic ? { fontStyle: 'italic' } : {}),
+    ...(look.underline ? { textDecoration: 'underline' } : {}),
+    ...(look.textCase ? { textTransform: look.textCase } : {}),
+    ...(look.letterSpacing != null ? { letterSpacing: `${look.letterSpacing}em` } : {}),
+    ...(look.shadow && look.shadow !== 'none' ? { filter: SHADOW_FILTERS[look.shadow] } : {}),
+  };
+}
+
+/** Whether a box puts all birthdays on one slide: its own switch, else on for big boxes (40%+ of the board wide). */
+export const groupsBirthdays = (box) =>
+  typeof box.groupBirthdays === 'boolean' ? box.groupBirthdays : box.width >= 40;
+
+/**
+ * Columns and rows for `count` people in a width x height area: the layout
+ * with the biggest square cell; ties go to fewer rows, then fewer columns.
+ */
+export function birthdayGrid(count, width, height) {
+  const n = Math.max(1, count);
+  let best = { cols: 1, rows: n };
+  let bestSide = -1;
+  for (let cols = 1; cols <= n; cols += 1) {
+    const rows = Math.ceil(n / cols);
+    const side = Math.min(width / cols, height / rows);
+    if (side > bestSide + 1e-9 || (side > bestSide - 1e-9 && rows < best.rows)) {
+      best = { cols, rows };
+      bestSide = side;
+    }
+  }
+  return best;
+}
 
 export const DEFAULT_BULLETIN_FILL = solidFill('#2a1531');
 const DEFAULT_BULLETIN_STROKE = { color: '#c9a03c', width: 1, style: 'solid' };
@@ -173,6 +313,11 @@ export function normalizeBulletins(list) {
       ...(cleanLayerName(item.name) ? { name: cleanLayerName(item.name) } : {}),
       shows: normalizeShows(item.shows),
       seconds: clamp(item.seconds, 3, 60, 8),
+      ...(typeof item.groupBirthdays === 'boolean' ? { groupBirthdays: item.groupBirthdays } : {}),
+      ...(typeof item.birthdayTitle === 'string' ? { birthdayTitle: item.birthdayTitle.slice(0, 60) } : {}),
+      ...(DATE_FORMATS.some((o) => o.value === item.birthdayDateFormat) ? { birthdayDateFormat: item.birthdayDateFormat } : {}),
+      ...(Object.keys(normalizeLabelStyle(item.birthdayTitleStyle)).length ? { birthdayTitleStyle: normalizeLabelStyle(item.birthdayTitleStyle) } : {}),
+      ...(Object.keys(normalizeLabelStyle(item.birthdayDateStyle)).length ? { birthdayDateStyle: normalizeLabelStyle(item.birthdayDateStyle) } : {}),
       fill: normalizeFill(item.fill, DEFAULT_BULLETIN_FILL),
       stroke: normalizeStroke(item.stroke ?? DEFAULT_BULLETIN_STROKE, DEFAULT_BULLETIN_STROKE),
     }));

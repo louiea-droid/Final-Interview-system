@@ -25,13 +25,8 @@
   padding: 20px 14px;
 
   transition:
-    width 0.2s ease,
-    min-width 0.2s ease,
-    padding 0.2s ease;
-}
-
-.admin-layout.sidebar-collapsed .sidebar {
-  padding: 20px 10px;
+    width 0.26s cubic-bezier(0.22, 0.8, 0.24, 1),
+    min-width 0.26s cubic-bezier(0.22, 0.8, 0.24, 1);
 }
 
 .logo-area {
@@ -114,26 +109,24 @@
 /* ---------------------------------------------------- collapsed rail */
 
 /*
- * Collapsed, the rail keeps only the icons. Labels are pulled out of the
- * layout rather than hidden with visibility, so nothing reserves width.
+ * Collapsed, the rail keeps only the icons. Nothing moves when it opens or
+ * closes: the icons keep their place (same padding either way), the labels
+ * fade, and the sidebar clips whatever is wider than it while it slides.
  */
+.sidebar {
+  overflow-x: hidden;
+}
+
+.logo-text,
+.sidebar-link span {
+  transition: opacity 0.18s ease 0.06s;
+}
+
 .admin-layout.sidebar-collapsed .logo-text,
 .admin-layout.sidebar-collapsed .sidebar-link span {
-  display: none;
-}
-
-.admin-layout.sidebar-collapsed .logo-area {
-  justify-content: center;
-  padding: 0;
-}
-
-.admin-layout.sidebar-collapsed .sidebar-link,
-.admin-layout.sidebar-collapsed .sidebar-link.sidebar-signout,
-.admin-layout.sidebar-collapsed .sidebar-theme-toggle,
-.admin-layout.sidebar-collapsed .sidebar-collapse-toggle {
-  justify-content: center;
-  padding: 0;
-  gap: 0;
+  opacity: 0;
+  transition-delay: 0s;
+  pointer-events: none;
 }
 
 /* ------------------------------------------------------- sticky header */
@@ -405,7 +398,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sidebar {
+  .sidebar,
+  .logo-text,
+  .sidebar-link span {
     transition: none;
   }
 }
@@ -795,4 +790,15 @@
 .vb-context-align > button {
   flex: 1;
   justify-content: center;
+}
+
+/* ------------------------------------------- auto-collapse (Settings) */
+
+/* The rail opens on hover and pushes the page aside, like the Expand button. */
+.admin-layout.sidebar-auto {
+  --sidebar-width: 74px;
+}
+
+.admin-layout.sidebar-auto.sidebar-peek {
+  --sidebar-width: 236px;
 }

@@ -5,11 +5,15 @@
  */
 
 import {
+  EmailAuthProvider,
   getAuth,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
+  updatePassword,
+  verifyBeforeUpdateEmail,
 } from 'firebase/auth';
 import { firebaseApp } from './config';
 
@@ -52,4 +56,40 @@ export function onAuthChange(listener) {
 /** Emails the signed-in admin a link to choose a new password. */
 export function sendPasswordReset() {
   return sendPasswordResetEmail(auth, auth.currentUser.email);
+}
+
+const CHANGE_MESSAGES = {
+  ...MESSAGES,
+  'auth/invalid-credential': 'Your current password is incorrect.',
+  'auth/wrong-password': 'Your current password is incorrect.',
+  'auth/invalid-email': 'That email address is not valid.',
+  'auth/invalid-new-email': 'That email address is not valid.',
+  'auth/email-already-in-use': 'Another account already uses that email.',
+  'auth/weak-password': 'Choose a longer password (at least 8 characters).',
+  'auth/password-does-not-meet-requirements': 'That password does not meet the requirements.',
+};
+
+/* Firebase only allows these changes right after a sign-in, so the current password is checked first. */
+async function withCurrentPassword(currentPassword, change) {
+  const user = auth.currentUser;
+  try {
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, currentPassword));
+    return await change(user);
+  } catch (error) {
+    throw new Error(CHANGE_MESSAGES[error.code] ?? 'That did not work. Please try again.');
+  }
+}
+
+/** Sets a new password for the signed-in admin. */
+export function changePassword(currentPassword, newPassword) {
+  return withCurrentPassword(currentPassword, (user) => updatePassword(user, newPassword));
+}
+
+/**
+ * Starts an email change: Firebase emails a link to the new address, and the
+ * sign-in email changes only once that link is clicked. Admin rights follow
+ * the account's UID, so they stay the same.
+ */
+export function changeEmail(currentPassword, newEmail) {
+  return withCurrentPassword(currentPassword, (user) => verifyBeforeUpdateEmail(user, newEmail.trim()));
 }

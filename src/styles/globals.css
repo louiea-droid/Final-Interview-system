@@ -1461,7 +1461,7 @@ button {
 }
 
 /* half-width cards: text above its buttons, so buttons sit in one row */
-.settings-card:not(.settings-card-wide) .settings-option:not(.header-clock-row) {
+.settings-card:not(.settings-card-wide) .settings-option:not(.header-clock-row):not(.settings-option-check) {
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
@@ -4957,7 +4957,8 @@ a.vb-toolbar-button {
 /* ---------------- templates ---------------- */
 
 .vb-template-popup {
-  width: min(100%, 560px);
+  width: min(100%, 780px);
+  max-width: 780px;
 }
 
 .vb-template-list {
@@ -4965,7 +4966,7 @@ a.vb-toolbar-button {
   flex-direction: column;
   gap: 6px;
 
-  max-height: 50vh;
+  max-height: 36vh;
   overflow-y: auto;
 }
 
@@ -6192,7 +6193,8 @@ a.vb-toolbar-button {
   gap: 8px;
 }
 
-.vb-field-row label {
+.vb-field-row label,
+.vb-field-row .vb-label-style-toggles {
   display: flex;
   flex: 1;
   min-width: 0;
@@ -10359,6 +10361,67 @@ a.dash-kpi:hover {
   background: rgba(255, 255, 255, 0.14);
 }
 
+/* all birthdays on one slide */
+.bulletin-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+}
+
+.bulletin-grid {
+  display: grid;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
+.bulletin-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  text-align: center;
+}
+
+/* one line each, cut with "..." (sizes in birthdayCellLook assume this) */
+.bulletin-cell-line {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bulletin-cell-avatar {
+  flex: none;
+  overflow: hidden;
+}
+
+.bulletin-cell-photo {
+  width: 100%;
+  height: 100%;
+}
+
+.bulletin-cell-name {
+  flex: none;
+  line-height: 1.22;
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.vb-shows-sub {
+  margin-left: 24px;
+}
+
 .bulletin-news {
   display: flex;
   flex-direction: column;
@@ -10635,4 +10698,71 @@ img.bulletin-photo-fill {
   color: var(--text-muted);
   font-size: 11.5px;
   text-align: right;
+}
+
+/* Apply a template: per-board lists, rename, copy to another board */
+.vb-template-board {
+  margin: 4px 0 8px;
+  color: #9c9c9c;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.vb-template-icon {
+  width: 27px;
+  height: 27px;
+  margin-right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+}
+
+.vb-template-copy {
+  flex: none;
+  width: 118px;
+  height: 34px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.vb-template-rename {
+  height: 28px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+.vb-template-row-info strong {
+  cursor: text;
+}
+
+.admin-layout.light-mode .vb-template-board {
+  color: #5b4a4a;
+}
+
+
+/* Settings > Account: change email / password */
+.account-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 380px;
+}
+
+.account-form .form-label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.account-form-error {
+  margin: 0;
+  color: #ff8a80;
+  font-size: 12.5px;
+}
+
+.admin-layout.light-mode .account-form-error {
+  color: #b3261e;
 }

@@ -17,6 +17,8 @@ export const SECTION_NAMES = [
   'This card',
   'Candidate cards',
   'Shows',
+  'Birthday title',
+  'Birthday date',
   'Timing',
   'Keyboard shortcuts',
 ];

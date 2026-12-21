@@ -634,11 +634,12 @@ export async function loadTemplates() {
   return templates;
 }
 
-/** Saves `layout` as a new named template; returns it once Firestore confirms it. */
-export async function saveTemplate(name, layout) {
+/** Saves `layout` as a new named template of `board`; returns it once Firestore confirms it. */
+export async function saveTemplate(name, layout, board) {
   const template = {
     name: name.trim() || 'Untitled template',
     savedAt: new Date().toISOString(),
+    board,
     layout: sanitizeForFirestore(layout),
   };
 
@@ -646,13 +647,18 @@ export async function saveTemplate(name, layout) {
   return { id: docRef.id, ...template };
 }
 
-/** Overwrites template `id` with `layout`, keeping its name. */
-export function updateTemplate(id, layout) {
+/** Overwrites template `id` with `layout` from `board`, keeping its name. */
+export function updateTemplate(id, layout, board) {
   return setDoc(
     doc(boardTemplatesCollection, id),
-    { savedAt: new Date().toISOString(), layout: sanitizeForFirestore(layout) },
+    { savedAt: new Date().toISOString(), board, layout: sanitizeForFirestore(layout) },
     { merge: true },
   );
+}
+
+/** Changes a template's `name` and/or `board` without touching its layout. */
+export function patchTemplate(id, fields) {
+  return setDoc(doc(boardTemplatesCollection, id), fields, { merge: true });
 }
 
 /**

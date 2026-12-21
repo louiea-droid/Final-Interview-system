@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, ExternalLink, Clock, DatabaseBackup, KeyRound, LogOut, Mail, MonitorCog, QrCode } from 'lucide-react';
+import { AtSign, Building2, ExternalLink, Clock, Lock, DatabaseBackup, KeyRound, LogOut, Mail, MonitorCog, QrCode } from 'lucide-react';
 
 import { currentUser, sendPasswordReset, signOut } from '../lib/firebase/auth';
 import { DEFAULT_BOARD_SETTINGS, saveBoardSettings, subscribeBoardSettings } from '../lib/boardSettings';
@@ -12,6 +12,8 @@ import BoardStatusPanel from '../components/BoardStatusPanel';
 import RotationPanel from '../components/RotationPanel';
 import HeaderClocksPanel from '../components/HeaderClocksPanel';
 import BackupsPanel from '../components/BackupsPanel';
+import AccountChangeForm from '../components/AccountChangeForm';
+import { saveSidebarAuto, useSidebarAuto } from '../lib/sidebarAuto';
 
 const BOARD_OPTIONS = [
   {
@@ -38,9 +40,11 @@ const BOARD_OPTIONS = [
 export default function SettingsPage() {
   const navigate = useNavigate();
   const showToast = useToast();
+  const sidebarAuto = useSidebarAuto();
   const [boardSettings, setBoardSettings] = useState(DEFAULT_BOARD_SETTINGS);
   const [signingOut, setSigningOut] = useState(false);
   const [resetSent, setResetSent] = useState(false);
+  const [accountForm, setAccountForm] = useState(null);
   const user = currentUser();
 
   useEffect(() => subscribeBoardSettings(setBoardSettings), []);
@@ -123,7 +127,20 @@ export default function SettingsPage() {
         <UploadLinkPanel />
       </SettingsSection>
 
-      <SettingsSection icon={Clock} title="Header clocks" subtitle="The two clocks in the top bar. Saved in this browser only, like the light/dark theme.">
+      <SettingsSection icon={Clock} title="Header & sidebar" subtitle="The top bar's clocks and how the sidebar behaves. Saved in this browser only, like the light/dark theme.">
+        <label className="settings-option settings-option-check" htmlFor="setting-sidebar-auto">
+          <input
+            id="setting-sidebar-auto"
+            type="checkbox"
+            className="settings-checkbox"
+            checked={sidebarAuto}
+            onChange={(event) => saveSidebarAuto(event.target.checked)}
+          />
+          <span>
+            <strong>Auto-collapse the sidebar</strong>
+            <small>Keeps it as a slim row of icons that opens while your mouse is on it.</small>
+          </span>
+        </label>
         <HeaderClocksPanel />
       </SettingsSection>
 
@@ -140,7 +157,18 @@ export default function SettingsPage() {
           Signed in as <strong>{user?.email ?? 'Admin'}</strong>. Only admin accounts listed in the database
           security rules can make changes; anyone else can view the board but not edit it.
         </p>
+        {accountForm ? (
+          <AccountChangeForm mode={accountForm} email={user?.email} onDone={() => setAccountForm(null)} />
+        ) : (
         <span className="settings-actions">
+          <button type="button" className="secondary-button" onClick={() => setAccountForm('email')}>
+            <AtSign size={13} />
+            Change email
+          </button>
+          <button type="button" className="secondary-button" onClick={() => setAccountForm('password')}>
+            <Lock size={13} />
+            Change password
+          </button>
           <button
             type="button"
             className="secondary-button"
@@ -156,6 +184,7 @@ export default function SettingsPage() {
             {signingOut ? 'Signing out...' : 'Sign Out'}
           </button>
         </span>
+        )}
       </SettingsSection>
       </div>
     </>

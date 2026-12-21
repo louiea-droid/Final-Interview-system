@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -44,6 +44,7 @@ import {
   Shapes,
   Sticker,
   Square,
+  Pencil,
   Trash2,
   Triangle,
   Type,
@@ -74,6 +75,7 @@ import {
   saveDraftLayout,
   saveTemplate,
   updateTemplate,
+  patchTemplate,
   subscribeBoardHistory,
   subscribeTemplates,
 } from '../lib/boardLayout';
@@ -98,6 +100,7 @@ import { normalizeOpacity, withOpacity } from '../lib/opacity';
 import { CARD_DEFAULTS, normalizeCardSettings, scrollsCards } from '../lib/candidateCard';
 import { LOGO_BASE_WIDTH, PHOTO_BASE_WIDTH, positionStyle, scaledPositionStyle } from '../lib/boardGeometry';
 import { ANIMATION_DIRECTIONS, ANIMATION_TYPES, CAROUSEL_ANIMATION, resolveAnimationCss } from '../lib/animationStyle';
+import LabelStyleFields from '../components/LabelStyleFields';
 import FillEditor from '../components/FillEditor';
 import PhotoCarousel from '../components/PhotoCarousel';
 import CarouselPhotoDialog from '../components/CarouselPhotoDialog';
@@ -114,9 +117,9 @@ import AnnouncementBanner from '../components/AnnouncementBanner';
 import ZigzagRule from '../components/ZigzagRule';
 import { subscribeAlbums, subscribeAnnouncements, subscribeCandidates, subscribeStaff } from '../lib/firebaseBackend';
 import BulletinBox, { bulletinBoxStyle } from '../components/BulletinBox';
-import { BULLETIN_KINDS, BULLETIN_KIND_LABELS, bulletinItems, sampleItems, showsInStrip } from '../lib/bulletin';
+import { BULLETIN_KINDS, BULLETIN_KIND_LABELS, bulletinItems, DATE_FORMATS, DEFAULT_BIRTHDAY_TITLE, groupsBirthdays, sampleItems, showsInStrip } from '../lib/bulletin';
 import { addDays, boardCandidates, nowKey, welcomeInterns, welcomeSamples } from '../lib/candidateVisibility';
-import { BOARDS, BOARD_LABELS, BOX_LABELS, DETAIL_FIELD, EMPTY_TEXT, bulletinSeed, historyForBoard, layoutKey, normalizeBoard, welcomeSeed } from '../lib/boards';
+import { BOARDS, BOARD_LABELS, BOX_LABELS, DETAIL_FIELD, EMPTY_TEXT, bulletinSeed, historyForBoard, layoutKey, normalizeBoard, templatesForBoard, welcomeSeed } from '../lib/boards';
 import { DEFAULT_BOARD_SETTINGS, subscribeBoardSettings } from '../lib/boardSettings';
 import { isShownOnBoard as isAnnouncementShownOnBoard } from '../lib/announcementVisibility';
 import {
@@ -416,7 +419,11 @@ function BoardEditor({ board, clip, setClip }) {
   useEscape(() => setHistoryOpen(false), historyOpen);
   const [templateName, setTemplateName] = useState('');
   const [confirmUpdateId, setConfirmUpdateId] = useState(null);
-  useEffect(() => setConfirmUpdateId(null), [templateModal]);
+  const [renaming, setRenaming] = useState(null); // { id, name } while a template name is being edited
+  useEffect(() => {
+    setConfirmUpdateId(null);
+    setRenaming(null);
+  }, [templateModal]);
   const [templates, setTemplates] = useState([]);
 
   // null until the first Firestore read resolves, so the dirty check below
@@ -574,8 +581,9 @@ function BoardEditor({ board, clip, setClip }) {
   );
   /* What one box shows on the canvas: the real items for the previewed day, or samples when empty. */
   function bulletinContent(box) {
-    const items = bulletinItems(box.shows, bulletinData, previewNow);
-    return items.length ? { items, sample: false } : { items: sampleItems(box.shows), sample: true };
+    const group = groupsBirthdays(box);
+    const items = bulletinItems(box.shows, bulletinData, previewNow, group);
+    return items.length ? { items, sample: false } : { items: sampleItems(box.shows, group, previewNow.slice(5, 10)), sample: true };
   }
 
   useEffect(() => subscribeAnnouncementStyle(setAnnouncementStyle), []);
@@ -1106,10 +1114,16 @@ function BoardEditor({ board, clip, setClip }) {
     event.preventDefault();
     if (!templateName.trim()) return;
 
-    await saveTemplate(templateName, layout);
+    try {
+      await saveTemplate(templateName, layout, board);
+    } catch (error) {
+      console.warn('Could not save the template:', error);
+      showToast.error('Could not save the template.');
+      return;
+    }
     setTemplateName('');
     setTemplateModal(null);
-    showToast.success('Template saved.');
+    showToast.success(`Template saved to the ${BOARD_LABELS[board]}.`);
   }
 
   // only this board's entries, so each board keeps (and prunes to) its own 10
@@ -1202,11 +1216,42 @@ function BoardEditor({ board, clip, setClip }) {
     setSelected(null);
     setMultiSelected([]);
     setTemplateModal(null);
-    showToast.success('Template applied to your draft.');
+    showToast.success('Template applied to your draft.', {
+      duration: 8000,
+      action: { label: 'Undo', onClick: () => editor.undo() },
+    });
   }
 
   function handleDeleteTemplate(id) {
     deleteTemplate(id);
+  }
+
+  /* Rename, or keep an older template on this board: changes only those fields. */
+  async function handlePatchTemplate(id, fields, done) {
+    try {
+      await patchTemplate(id, fields);
+      if (done) showToast.success(done);
+    } catch (error) {
+      console.warn('Could not change the template:', error);
+      showToast.error('Could not change the template.');
+    }
+  }
+
+  function commitRename() {
+    const { id, name } = renaming;
+    setRenaming(null);
+    const current = templates.find((t) => t.id === id);
+    if (name.trim() && current && name.trim() !== current.name) handlePatchTemplate(id, { name: name.trim() });
+  }
+
+  async function handleCopyTemplate(template, target) {
+    try {
+      await saveTemplate(template.name, template.layout, target);
+      showToast.success(`Copied "${template.name}" to the ${BOARD_LABELS[target]}.`);
+    } catch (error) {
+      console.warn('Could not copy the template:', error);
+      showToast.error('Could not copy the template.');
+    }
   }
 
   // first click arms the button ("Replace?"), second click overwrites
@@ -1217,7 +1262,7 @@ function BoardEditor({ board, clip, setClip }) {
     }
     setConfirmUpdateId(null);
     try {
-      await updateTemplate(template.id, layout);
+      await updateTemplate(template.id, layout, board);
       showToast.success(`Updated "${template.name}" with the current board.`);
     } catch (error) {
       console.warn('Could not update the template:', error);
@@ -3790,22 +3835,90 @@ function BoardEditor({ board, clip, setClip }) {
                         Shows one item at a time. Untick what this box shouldn't show; an empty box stays off the TV.
                       </p>
                       {BULLETIN_KINDS.map((kind) => (
-                        <label key={kind} className="settings-option settings-option-check" htmlFor={`vb-shows-${kind}`}>
-                          <input
-                            id={`vb-shows-${kind}`}
-                            type="checkbox"
-                            className="settings-checkbox"
-                            checked={selectedElement.shows[kind]}
-                            onChange={(event) =>
-                              editor.updateBulletin(selected.id, {
-                                shows: { ...selectedElement.shows, [kind]: event.target.checked },
-                              })
-                            }
-                          />
-                          <span>{BULLETIN_KIND_LABELS[kind]}</span>
-                        </label>
+                        <Fragment key={kind}>
+                          <label className="settings-option settings-option-check" htmlFor={`vb-shows-${kind}`}>
+                            <input
+                              id={`vb-shows-${kind}`}
+                              type="checkbox"
+                              className="settings-checkbox"
+                              checked={selectedElement.shows[kind]}
+                              onChange={(event) =>
+                                editor.updateBulletin(selected.id, {
+                                  shows: { ...selectedElement.shows, [kind]: event.target.checked },
+                                })
+                              }
+                            />
+                            <span>{BULLETIN_KIND_LABELS[kind]}</span>
+                          </label>
+                          {kind === 'birthdays' && selectedElement.shows.birthdays && (
+                            <label
+                              className="settings-option settings-option-check vb-shows-sub"
+                              htmlFor="vb-group-birthdays"
+                            >
+                              <input
+                                id="vb-group-birthdays"
+                                type="checkbox"
+                                className="settings-checkbox"
+                                checked={groupsBirthdays(selectedElement)}
+                                onChange={(event) =>
+                                  editor.updateBulletin(selected.id, { groupBirthdays: event.target.checked })
+                                }
+                              />
+                              <span>Show all birthdays together</span>
+                            </label>
+                          )}
+                        </Fragment>
                       ))}
                     </PropertySection>
+
+                    {selectedElement.shows.birthdays && (
+                      <PropertySection {...sectionProps('Birthday title')}>
+                        <div className="form-group">
+                          <label className="form-label" htmlFor="vb-birthday-title">Text</label>
+                          <input
+                            id="vb-birthday-title"
+                            className="form-input"
+                            type="text"
+                            maxLength={60}
+                            placeholder="No title"
+                            value={selectedElement.birthdayTitle ?? DEFAULT_BIRTHDAY_TITLE}
+                            onChange={(event) => editor.updateBulletin(selected.id, { birthdayTitle: event.target.value })}
+                          />
+                        </div>
+                        <LabelStyleFields
+                          id="vb-birthday-title-look"
+                          value={selectedElement.birthdayTitleStyle ?? {}}
+                          onChange={(next) => editor.updateBulletin(selected.id, { birthdayTitleStyle: next })}
+                        />
+                      </PropertySection>
+                    )}
+
+                    {selectedElement.shows.birthdays && (
+                      <PropertySection {...sectionProps('Birthday date')}>
+                        <div className="form-group">
+                          <label className="form-label" htmlFor="vb-birthday-date-format">Format</label>
+                          <select
+                            id="vb-birthday-date-format"
+                            className="form-select"
+                            value={selectedElement.birthdayDateFormat ?? 'short'}
+                            onChange={(event) =>
+                              editor.updateBulletin(selected.id, { birthdayDateFormat: event.target.value })
+                            }
+                          >
+                            {DATE_FORMATS.map((option) => (
+                              <option key={option.value} value={option.value}>{option.label}</option>
+                            ))}
+                          </select>
+                        </div>
+                        {selectedElement.birthdayDateFormat !== 'none' && (
+                          <LabelStyleFields
+                            id="vb-birthday-date-look"
+                            value={selectedElement.birthdayDateStyle ?? {}}
+                            onChange={(next) => editor.updateBulletin(selected.id, { birthdayDateStyle: next })}
+                          />
+                        )}
+                      </PropertySection>
+                    )}
 
                     <PropertySection {...sectionProps('Timing')}>
                       <div className="form-group">
@@ -4471,6 +4584,7 @@ function BoardEditor({ board, clip, setClip }) {
             aria-labelledby="vb-save-template-title"
           >
             <h2 id="vb-save-template-title">Save as Template</h2>
+            <p className="vb-properties-hint">Saves the current layout to the {BOARD_LABELS[board]} templates.</p>
 
             <label className="form-label" htmlFor="vb-template-name">
               Template name
@@ -4561,27 +4675,57 @@ function BoardEditor({ board, clip, setClip }) {
               </button>
             </div>
 
-            {templates.length === 0 ? (
-              <p className="vb-properties-hint">
-                No templates saved yet - use Save Template on the toolbar first.
-              </p>
-            ) : (
-              <div className="vb-template-list">
-                {templates.map((template) => (
-                  <div key={template.id} className="vb-template-row">
-                    <TemplatePreview layout={template.layout} />
-                    <div className="vb-template-row-info">
-                      <strong>{template.name}</strong>
-                      <span>{new Date(template.savedAt).toLocaleString()}</span>
-                    </div>
-                    <div className="vb-template-row-actions">
+            <p className="vb-template-board">{BOARD_LABELS[board]} templates</p>
+
+            {(() => {
+              const { own, older } = templatesForBoard(templates, board);
+              const row = (template, isOlder) => (
+                <div key={template.id} className="vb-template-row">
+                  <TemplatePreview layout={template.layout} />
+                  <div className="vb-template-row-info">
+                    {renaming?.id === template.id ? (
+                      <input
+                        className="form-input vb-template-rename"
+                        aria-label="Template name"
+                        autoFocus
+                        maxLength={80}
+                        value={renaming.name}
+                        onChange={(event) => setRenaming({ id: template.id, name: event.target.value })}
+                        onBlur={commitRename}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') commitRename();
+                          if (event.key === 'Escape') {
+                            event.preventDefault(); // cancel the rename, keep the popup open
+                            setRenaming(null);
+                          }
+                        }}
+                      />
+                    ) : (
+                      <strong
+                        title="Double-click to rename"
+                        onDoubleClick={() => setRenaming({ id: template.id, name: template.name })}
+                      >
+                        {template.name}
+                      </strong>
+                    )}
+                    <span>{new Date(template.savedAt).toLocaleString()}</span>
+                  </div>
+                  <div className="vb-template-row-actions">
+                    <button type="button" className="secondary-button" onClick={() => handleApplyTemplate(template.id)}>
+                      Apply
+                    </button>
+                    {isOlder ? (
                       <button
                         type="button"
                         className="secondary-button"
-                        onClick={() => handleApplyTemplate(template.id)}
+                        onClick={() =>
+                          handlePatchTemplate(template.id, { board }, `"${template.name}" now belongs to the ${BOARD_LABELS[board]}.`)
+                        }
+                        title={`Move this template to the ${BOARD_LABELS[board]}'s list`}
                       >
-                        Apply
+                        Keep here
                       </button>
+                    ) : (
                       <button
                         type="button"
                         className="secondary-button"
@@ -4590,19 +4734,61 @@ function BoardEditor({ board, clip, setClip }) {
                       >
                         {confirmUpdateId === template.id ? 'Replace?' : 'Update'}
                       </button>
-                      <button
-                        type="button"
-                        className="delete-button"
-                        onClick={() => handleDeleteTemplate(template.id)}
-                        aria-label={`Delete ${template.name}`}
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    </div>
+                    )}
+                    <select
+                      className="form-input vb-template-copy"
+                      aria-label={`Copy ${template.name} to another board`}
+                      value=""
+                      onChange={(event) => event.target.value && handleCopyTemplate(template, event.target.value)}
+                    >
+                      <option value="">Copy to…</option>
+                      {BOARDS.filter((b) => b !== board).map((b) => (
+                        <option key={b} value={b}>
+                          {BOARD_LABELS[b]}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="edit-button vb-template-icon"
+                      onClick={() => setRenaming({ id: template.id, name: template.name })}
+                      aria-label={`Rename ${template.name}`}
+                      title="Rename"
+                    >
+                      <Pencil size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      className="delete-button"
+                      onClick={() => handleDeleteTemplate(template.id)}
+                      aria-label={`Delete ${template.name}`}
+                    >
+                      <Trash2 size={12} />
+                    </button>
                   </div>
-                ))}
-              </div>
-            )}
+                </div>
+              );
+              return (
+                <>
+                  {own.length === 0 ? (
+                    <p className="vb-properties-hint">
+                      No templates for this board yet - use Templates &gt; Save as template, or copy one here from another board.
+                    </p>
+                  ) : (
+                    <div className="vb-template-list">{own.map((template) => row(template, false))}</div>
+                  )}
+                  {older.length > 0 && (
+                    <>
+                      <p className="vb-template-board">Older templates</p>
+                      <p className="vb-properties-hint">
+                        Saved before each board had its own list, so they show on every board. "Keep here" moves one to this board.
+                      </p>
+                      <div className="vb-template-list">{older.map((template) => row(template, true))}</div>
+                    </>
+                  )}
+                </>
+              );
+            })()}
           </div>
         </div>
       )}
