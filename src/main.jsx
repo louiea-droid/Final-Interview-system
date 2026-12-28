@@ -9,8 +9,9 @@ import './styles/admin-shell.css';
 import './styles/login.css';
 
 import { ToastProvider } from './components/ToastProvider';
-import RequireAuth from './components/RequireAuth';
 
+// lazy too: it brings in Firebase Auth, which the TV and phone uploaders never need
+const RequireAuth = lazy(() => import('./components/RequireAuth'));
 const VisualBoard = lazy(() => import('./pages/VisualBoard'));
 const AdminLogin = lazy(() => import('./pages/AdminLogin'));
 const AdminLayout = lazy(() => import('./pages/AdminLayout'));

@@ -5,14 +5,14 @@
  */
 @font-face {
   font-family: 'Magneton';
-  src: url('../fonts/magneton.ttf') format('truetype');
+  src: url('../fonts/magneton.woff2') format('woff2');
   font-weight: 400;
   font-display: swap;
 }
 
 @font-face {
   font-family: 'StyleFormal';
-  src: url('../fonts/StyleFormal.ttf') format('truetype');
+  src: url('../fonts/StyleFormal.woff2') format('woff2');
   font-weight: 400;
   font-display: swap;
 }

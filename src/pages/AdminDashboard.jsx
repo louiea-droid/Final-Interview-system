@@ -18,7 +18,6 @@ import {
   UsersRound,
 } from 'lucide-react';
 
-// local stand-in for the backend; same query API, no network
 import { firebaseClient, subscribeAnnouncements, subscribeCandidates } from '../lib/firebaseBackend';
 import {
   formatScheduledTime,
@@ -37,6 +36,7 @@ import CandidatePhoto from '../components/CandidatePhoto';
 import TablePagination from '../components/TablePagination';
 import HiringCard from '../components/HiringCard';
 import SkeletonRows from '../components/SkeletonRows';
+import { bySortOrder, reorderGroup } from '../lib/candidateOrder';
 import { interviewsThisWeek } from '../lib/dashboardStats';
 import { useToast } from '../components/ToastProvider';
 import { DEFAULT_BOARD_SETTINGS, saveBoardSettings, subscribeBoardSettings } from '../lib/boardSettings';
@@ -49,15 +49,8 @@ import { BOARDS, BOARD_LABELS } from '../lib/boards';
 const LIST_TIME_ZONE = 'America/New_York';
 
 export default function AdminPage() {
-  const [candidates, setCandidates] = useState([]);
-  const [totalCandidates, setTotalCandidates] = useState(0);
   const [announcements, setAnnouncements] = useState([]);
-  /*
-   * The table above only ever loads today's batch (see loadCandidates), but
-   * "shown on the visual board" and "added today" need every candidate
-   * regardless of batch, so those two stats ride the same live subscription
-   * the public board itself uses.
-   */
+  /* Every candidate, followed live: the list, chart and stats all come from this. */
   const [allCandidates, setAllCandidates] = useState([]);
   const [boardLayout, setBoardLayout] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -66,87 +59,20 @@ export default function AdminPage() {
   const showToast = useToast();
   const [viewingCandidate, setViewingCandidate] = useState(null);
   const [draggingCandidateId, setDraggingCandidateId] = useState(null);
-  const batchStartKey = useRef(getEasternBatchStart().toISOString());
-
-  async function loadCandidates() {
-    setLoading(true);
-
-    const batchStart = getEasternBatchStart();
-    const [batchResult, totalResult] = await Promise.all([
-      firebaseClient
-        .from('candidates')
-        .select('*')
-        .or(`status.neq.Completed,created_at.gte.${batchStart.toISOString()}`)
-        .order('sort_order', { ascending: true })
-        .order('created_at', { ascending: true }),
-      firebaseClient
-        .from('candidates')
-        .select('id', { count: 'exact', head: true }),
-    ]);
-
-    if (batchResult.error || totalResult.error) {
-      showToast.error(
-        batchResult.error?.message ?? totalResult.error?.message ?? 'Unable to load candidates.'
-      );
-    } else {
-      setCandidates(batchResult.data ?? []);
-      setTotalCandidates(totalResult.count ?? 0);
-    }
-
-    setLoading(false);
-  }
 
   async function moveCandidate(draggedId, targetId) {
-    if (draggedId === targetId) return;
-
-    const draggedIndex = candidates.findIndex((candidate) => candidate.id === draggedId);
-    const targetIndex = candidates.findIndex((candidate) => candidate.id === targetId);
-
-    if (draggedIndex < 0 || targetIndex < 0) return;
-
-    const reorderedCandidates = [...candidates];
-    const [draggedCandidate] = reorderedCandidates.splice(draggedIndex, 1);
-    const insertIndex = targetIndex > draggedIndex ? targetIndex - 1 : targetIndex;
-    reorderedCandidates.splice(insertIndex, 0, draggedCandidate);
-    const orderedCandidates = reorderedCandidates.map((candidate, index) => ({
-      ...candidate,
-      sort_order: index + 1,
-    }));
-
-    setCandidates(orderedCandidates);
-
+    const { changes } = reorderGroup(todaysCandidates, draggedId, targetId);
     const results = await Promise.all(
-      orderedCandidates.map((candidate) =>
-        firebaseClient
-          .from('candidates')
-          .update({ sort_order: candidate.sort_order })
-          .eq('id', candidate.id)
+      changes.map(({ id, sort_order }) =>
+        firebaseClient.from('candidates').update({ sort_order }).eq('id', id)
       )
     );
     const failedResult = results.find((result) => result.error);
 
     if (failedResult?.error) {
       showToast.error(`Unable to save candidate order: ${failedResult.error.message}`);
-      loadCandidates();
     }
   }
-
-  useEffect(() => {
-    loadCandidates();
-  }, []);
-
-  useEffect(() => {
-    const intervalId = window.setInterval(() => {
-      const nextBatchStartKey = getEasternBatchStart().toISOString();
-
-      if (nextBatchStartKey !== batchStartKey.current) {
-        batchStartKey.current = nextBatchStartKey;
-        loadCandidates();
-      }
-    }, 30000);
-
-    return () => window.clearInterval(intervalId);
-  }, []);
 
   useEffect(() => {
     return subscribeAnnouncements(setAnnouncements);
@@ -165,8 +91,28 @@ export default function AdminPage() {
   }, []);
 
   useEffect(() => {
-    return subscribeCandidates(setAllCandidates);
+    return subscribeCandidates(
+      (rows) => {
+        setAllCandidates(rows);
+        setLoading(false);
+      },
+      (error) => {
+        showToast.error(error.message);
+        setLoading(false);
+      }
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one subscription for the page's life
   }, []);
+
+  // the current batch: everyone unfinished, plus anyone added since it began
+  const batchStart = getEasternBatchStart(new Date(now)).toISOString();
+  const candidates = useMemo(
+    () =>
+      allCandidates
+        .filter((candidate) => candidate.status !== 'Completed' || candidate.created_at >= batchStart)
+        .sort((a, b) => bySortOrder(a, b) || String(a.created_at).localeCompare(String(b.created_at))),
+    [allCandidates, batchStart]
+  );
 
   useEffect(() => {
     return subscribeBoardLayout(setBoardLayout);
@@ -184,16 +130,7 @@ export default function AdminPage() {
 
     if (error) {
       showToast.error(error.message);
-      return;
     }
-
-    setCandidates((current) =>
-      current.map((candidate) =>
-        candidate.id === id
-          ? { ...candidate, status }
-          : candidate
-      )
-    );
   }
 
   async function toggleShowOnBoard(
@@ -207,16 +144,7 @@ export default function AdminPage() {
 
     if (error) {
       showToast.error(error.message);
-      return;
     }
-
-    setCandidates((current) =>
-      current.map((candidate) =>
-        candidate.id === id
-          ? { ...candidate, show_in_visual: nextValue }
-          : candidate
-      )
-    );
   }
 
   /*
@@ -227,9 +155,9 @@ export default function AdminPage() {
   const todaysCandidates = useMemo(
     () =>
       candidates.filter((candidate) =>
-        isSameDay(candidate.interview_date, new Date(), LIST_TIME_ZONE)
+        isSameDay(candidate.interview_date, new Date(now), LIST_TIME_ZONE)
       ),
-    [candidates]
+    [candidates, now]
   );
 
   const pagedCandidates = useMemo(
@@ -247,7 +175,7 @@ export default function AdminPage() {
   }, [todaysCandidates.length, page, pageSize]);
 
   const stats = useMemo(() => {
-    const total = totalCandidates;
+    const total = allCandidates.length;
 
     // Same rule the public board itself uses (isShownOnBoard), over every
     // candidate rather than just today's batch - a candidate hidden from
@@ -264,7 +192,7 @@ export default function AdminPage() {
       thisWeek,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `now` re-runs it as the Manila day rolls over
-  }, [allCandidates, totalCandidates, now]);
+  }, [allCandidates, now]);
 
   // Photos held by every visible photo-frame shape on the board - a static
   // frame counts its one photo, a carousel frame counts every photo it

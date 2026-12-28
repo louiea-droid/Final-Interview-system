@@ -42,12 +42,36 @@ function pageTitle(pathname) {
   return 'Dashboard';
 }
 
+/* On its own so the tick each second redraws only the clocks. */
+function HeaderClocks() {
+  const clocks = useHeaderClocks();
+  const [currentTime, setCurrentTime] = useState(() => new Date());
+  useEffect(() => {
+    const intervalId = window.setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => window.clearInterval(intervalId);
+  }, []);
+
+  return (
+    <div className="timezone-clocks" aria-label="Current time">
+      {clocks.map((clock, i) => (
+        <Fragment key={i}>
+          {i > 0 && <span className="timezone-divider" aria-hidden="true" />}
+          <div className="timezone-clock">
+            <span className="timezone-label">{clock.label}</span>
+            <span className="timezone-value">
+              {formatCurrentTime(currentTime, clock.timeZone)}
+            </span>
+          </div>
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
 export default function AdminProtectedLayout() {
   // nested routes render through <Outlet /> where `children` used to go
   const { pathname } = useLocation();
-  const [currentTime, setCurrentTime] = useState(null);
   const [lightMode, setLightMode] = useState(false);
-  const clocks = useHeaderClocks();
 
   // the mobile drawer; separate from the desktop collapse below
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -103,15 +127,6 @@ export default function AdminProtectedLayout() {
       return next;
     });
   }
-
-  useEffect(() => {
-    const updateCurrentTime = () => setCurrentTime(new Date());
-
-    updateCurrentTime();
-    const intervalId = window.setInterval(updateCurrentTime, 1000);
-
-    return () => window.clearInterval(intervalId);
-  }, []);
 
   useEffect(() => {
     const loadTheme = () => {
@@ -358,19 +373,7 @@ export default function AdminProtectedLayout() {
               <kbd>Ctrl K</kbd>
             </button>
 
-            <div className="timezone-clocks" aria-label="Current time">
-              {clocks.map((clock, i) => (
-                <Fragment key={i}>
-                  {i > 0 && <span className="timezone-divider" aria-hidden="true" />}
-                  <div className="timezone-clock">
-                    <span className="timezone-label">{clock.label}</span>
-                    <span className="timezone-value">
-                      {currentTime ? formatCurrentTime(currentTime, clock.timeZone) : '--'}
-                    </span>
-                  </div>
-                </Fragment>
-              ))}
-            </div>
+            <HeaderClocks />
 
           </div>
 

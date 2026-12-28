@@ -808,3 +808,15 @@ Spec `docs/superpowers/specs/2026-12-21-bulletin-birthday-group-design.md`, plan
 - 2026-12-21: Bulletin box birthday title and date are fully styleable: `birthdayTitle` (60 chars, empty = none), `birthdayTitleStyle` / `birthdayDateStyle` (`normalizeLabelStyle` / `labelCss` in bulletin.js: font, weight, size 50-200 %, color, italic, underline, textCase, letterSpacing, shadow; missing key = default), `birthdayDateFormat` (`DATE_FORMATS`: short/long/dayFirst/numeric/none). Editor sections "Birthday title" / "Birthday date" with `LabelStyleFields.jsx`. Checked in the browser (editor canvas); not a real save.
 - 2026-12-21: Settings > "Header & sidebar" (was Header clocks) has "Auto-collapse the sidebar" (`src/lib/sidebarAuto.js`, localStorage `interview-sidebar-auto`, per browser). On: the rail stays 74px and opens on hover (150 ms delay) or keyboard focus, pushing the page aside (user asked; `.sidebar-auto` / `.sidebar-peek` in admin-shell.css); the Collapse button is hidden. Half-width Settings cards no longer stack checkbox rows. Checked in the browser.
 - 2026-12-21: Settings > Account has Change email / Change password (`AccountChangeForm.jsx`; `changeEmail` / `changePassword` in firebase/auth.js re-authenticate with the current password first; email uses `verifyBeforeUpdateEmail`, so it changes only after the link in the new inbox is clicked; rules use the UID, so admin rights are unaffected). Password change checked for real with a throwaway account; the email change was not sent for real. Sidebar rail: icons keep one padding in both states, labels fade (opacity), sidebar `overflow-x: hidden`, 0.26s ease-out.
+
+## Session of 2026-12-28: speed pass (committed)
+- **Writes no longer read first:** `.update()` / `.delete()` in firebaseBackend.js go straight to the ids in `.eq('id')` / `.in('id')`
+  (no id filter = refused). An update returns only `{ id, ...values }`, so merge it over the row you hold. Insert reads one row
+  for the highest `sort_order`. The unused `.or()` and count options were removed.
+- **Dashboard** uses one live candidates subscription. Its drag uses `reorderGroup` on today's list, same as Interviews.
+- **Loading:** `RequireAuth` is lazy, so `/visual` and `/upload` skip Firebase Auth; the local fonts are WOFF2; the header clocks
+  tick in their own component.
+- **firebase.json** caches `/assets` for a year, `/visual/*.*` for a day, pages never. Needs `npm run build` and
+  `firebase deploy --only hosting`. The hosting emulator on Windows mismatches header patterns (it flips the slashes), so don't trust it for these.
+- Measured, left alone: an editor drag costs about 4.5 ms per move (full 75 fps).
+- Not verified: a real admin save, delete and Dashboard drag (the throwaway account can't write).

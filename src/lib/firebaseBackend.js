@@ -5,15 +5,13 @@
  *
  * The query API deliberately mirrors localBackend.js's shape (and, before
  * it, a PostgREST-style client) - `from(...).select(...).eq(...)`, chained
- * `.order()`, an `.or('col.op.value,...')` filter, `.insert/.update/.delete`,
+ * `.order()`, `.insert/.update/.delete`,
  * plus `storage.from(bucket).upload()/.getPublicUrl()` - so every admin page
  * written against that shape needs only its import changed, not its logic.
  *
- * Firestore has no native equivalent of the app's `.or('a.neq.x,b.gte.y')`
- * filter across two different fields, so reads fetch the full collection
- * and every filter/sort/count runs client-side in JS - the same approach
- * localBackend.js already took, just against a live Firestore snapshot
- * instead of a JSON blob in localStorage.
+ * Reads fetch the full collection and filter/sort in JS. Writes go straight
+ * to the rows named by `.eq('id', ...)` or `.in('id', [...])`, without reading
+ * the collection first.
  */
 
 import {
@@ -22,7 +20,10 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  limit,
   onSnapshot,
+  orderBy,
+  query,
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
@@ -44,21 +45,27 @@ async function fetchRows(table) {
   return snapshot.docs.map((entry) => ({ id: entry.id, ...entry.data() }));
 }
 
+/* The highest sort_order in use, reading one document rather than all of them. */
+async function highestSortOrder() {
+  const top = await getDocs(query(collectionRef('candidates'), orderBy('sort_order', 'desc'), limit(1)));
+  return Number(top.docs[0]?.data().sort_order) || 0;
+}
+
 /**
  * Calls `listener` with every row of `table` now and after each change -
  * including changes made from another tab, browser, or device, since this
  * rides Firestore's own realtime updates rather than the localStorage
  * `storage` event. Returns an unsubscribe function.
  */
-export function subscribeTable(table, listener) {
+export function subscribeTable(table, listener, onError) {
   return onSnapshot(collectionRef(table), (snapshot) => {
     listener(snapshot.docs.map((entry) => ({ id: entry.id, ...entry.data() })));
-  });
+  }, onError);
 }
 
 /** Calls `listener` with every candidate row now and after each change. */
-export function subscribeCandidates(listener) {
-  return subscribeTable('candidates', listener);
+export function subscribeCandidates(listener, onError) {
+  return subscribeTable('candidates', listener, onError);
 }
 
 /** Calls `listener` with every announcement now and after each change. */
@@ -72,29 +79,6 @@ export const subscribeStaff = (listener) => subscribeTable('staff', listener);
 /** Calls `listener` with every event photo album now and after each change. */
 export const subscribeAlbums = (listener) => subscribeTable('albums', listener);
 
-/* --------------------------------------------------------------- comparisons */
-
-const COMPARATORS = {
-  eq: (a, b) => String(a) === String(b),
-  neq: (a, b) => String(a) !== String(b),
-  gt: (a, b) => a > b,
-  gte: (a, b) => a >= b,
-  lt: (a, b) => a < b,
-  lte: (a, b) => a <= b,
-};
-
-/*
- * Parses one `column.operator.value` clause of an `.or(...)` filter, the form
- * the admin dashboard uses to keep today's batch alongside anything unfinished.
- */
-function matchesClause(row, clause) {
-  const [column, operator, ...rest] = clause.split('.');
-  const compare = COMPARATORS[operator];
-  if (!compare) return false;
-
-  return compare(row[column], rest.join('.'));
-}
-
 /* ------------------------------------------------------------- query builder */
 
 class Query {
@@ -103,14 +87,12 @@ class Query {
     this.operation = operation;
     this.values = values;
     this.filters = [];
-    this.orFilter = null;
+    this.ids = null;
     this.orderBy = [];
-    this.countOnly = false;
     this.wantSingle = false;
   }
 
-  select(columns, options = {}) {
-    if (options.head || options.count) this.countOnly = true;
+  select() {
     return this;
   }
 
@@ -122,19 +104,21 @@ class Query {
     return this;
   }
 
-  or(expression) {
-    this.orFilter = expression.split(',');
-    return this;
-  }
-
   eq(column, value) {
-    this.filters.push((row) => COMPARATORS.eq(row[column], value));
-    return this;
+    return this.in(column, [value]);
   }
 
   in(column, values) {
-    this.filters.push((row) => values.some((v) => COMPARATORS.eq(row[column], v)));
+    if (column === 'id') this.ids = values;
+    this.filters.push((row) => values.some((value) => String(row[column]) === String(value)));
     return this;
+  }
+
+  /* The documents a write touches. Without an id filter it is refused, so a
+     missing filter can never reach the whole collection. */
+  targets() {
+    if (!this.ids) throw new Error(`A Firestore ${this.operation} needs an id filter.`);
+    return this.ids.map((id) => doc(db, this.table, id));
   }
 
   order(column, options = {}) {
@@ -144,11 +128,7 @@ class Query {
   }
 
   matching(rows) {
-    return rows.filter(
-      (row) =>
-        this.filters.every((test) => test(row)) &&
-        (!this.orFilter || this.orFilter.some((clause) => matchesClause(row, clause)))
-    );
+    return rows.filter((row) => this.filters.every((test) => test(row)));
   }
 
   sorted(rows) {
@@ -173,20 +153,12 @@ class Query {
   async runQuery() {
     if (this.operation === 'select') {
       const rows = await fetchRows(this.table);
-      const matched = this.sorted(this.matching(rows));
-
-      return this.countOnly
-        ? { data: null, error: null, count: matched.length }
-        : { data: matched, error: null, count: matched.length };
+      return { data: this.sorted(this.matching(rows)), error: null };
     }
 
     if (this.operation === 'insert') {
       try {
-        const rows = this.table === 'candidates' ? await fetchRows(this.table) : [];
-        const highest = rows.reduce(
-          (max, row) => Math.max(max, Number(row.sort_order) || 0),
-          0
-        );
+        const highest = this.table === 'candidates' ? await highestSortOrder() : 0;
 
         const added = await Promise.all(
           this.values.map(async (value, index) => {
@@ -204,7 +176,7 @@ class Query {
           })
         );
 
-        return { data: added, error: null, count: added.length };
+        return { data: added, error: null };
       } catch (error) {
         return { data: null, error };
       }
@@ -212,15 +184,10 @@ class Query {
 
     if (this.operation === 'update') {
       try {
-        const rows = await fetchRows(this.table);
-        const target = this.matching(rows);
+        await Promise.all(this.targets().map((target) => updateDoc(target, this.values)));
 
-        await Promise.all(
-          target.map((row) => updateDoc(doc(db, this.table, row.id), this.values))
-        );
-
-        const updated = target.map((row) => ({ ...row, ...this.values }));
-        return { data: updated, error: null };
+        // just what was written: callers merge it over the row they hold
+        return { data: this.ids.map((id) => ({ id, ...this.values })), error: null };
       } catch (error) {
         return { data: null, error };
       }
@@ -228,10 +195,7 @@ class Query {
 
     if (this.operation === 'delete') {
       try {
-        const rows = await fetchRows(this.table);
-        const target = this.matching(rows);
-
-        await Promise.all(target.map((row) => deleteDoc(doc(db, this.table, row.id))));
+        await Promise.all(this.targets().map((target) => deleteDoc(target)));
         return { data: null, error: null };
       } catch (error) {
         return { data: null, error };
@@ -332,7 +296,7 @@ export async function restoreRows(table, rows) {
 export const firebaseClient = {
   from(table) {
     return {
-      select: (columns, options) => new Query(table, 'select').select(columns, options),
+      select: () => new Query(table, 'select'),
       insert: (rows) => new Query(table, 'insert', Array.isArray(rows) ? rows : [rows]),
       update: (values) => new Query(table, 'update', values),
       delete: () => new Query(table, 'delete'),

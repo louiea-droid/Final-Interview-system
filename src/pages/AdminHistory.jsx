@@ -349,9 +349,10 @@ export default function CandidatesPage() {
           .map((result) => result.data)
           .filter((candidate) => Boolean(candidate));
         setCandidates((current) =>
-          current.map((candidate) =>
-            updatedCandidates.find((updated) => updated.id === candidate.id) ?? candidate
-          )
+          current.map((candidate) => ({
+            ...candidate,
+            ...updatedCandidates.find((updated) => updated.id === candidate.id),
+          }))
         );
         setEditingDate(null);
       }
