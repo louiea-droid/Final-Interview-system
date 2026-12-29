@@ -7,12 +7,8 @@ import { useToast } from './ToastProvider';
 /* Keeps each saved hire's Staff entry in step (staffSyncAction). Returns the first error, or null. */
 async function syncStaff(items, patches) {
   if (!items.length) return null;
-  let staff;
-  try {
-    staff = (await firebaseClient.from('staff').select()).data;
-  } catch (error) {
-    return error;
-  }
+  const { data: staff, error } = await firebaseClient.from('staff').select();
+  if (error) return error;
   const writes = items.map((item) => {
     const linked = staffFor(item, staff);
     const action = staffSyncAction({ ...item, ...patches.get(item.id) }, patches.get(item.id), linked);

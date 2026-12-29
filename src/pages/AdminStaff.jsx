@@ -10,6 +10,7 @@ import { useToast } from '../components/ToastProvider';
 import { useDepartments } from '../lib/departments';
 import { firebaseClient, restoreRows, subscribeCandidates, subscribeStaff, uploadImage } from '../lib/firebaseBackend';
 import { departmentColor } from '../lib/hiring';
+import { withStartDates } from '../lib/bulletin';
 import { hiresToBackfill, nameKey, staffFor, staffSyncAction } from '../lib/staff';
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -21,6 +22,9 @@ export function formatBirthday(birthday) {
   return `${MONTH_NAMES[month - 1]} ${day}`;
 }
 
+/* "2024-03-05" -> "Mar 5, 2024" */
+const formatStartDate = (date) => `${formatBirthday(date.slice(5))}, ${date.slice(0, 4)}`;
+
 const FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'nobirthday', label: 'No birthday yet' },
@@ -29,7 +33,7 @@ const FILTERS = [
 
 export default function AdminStaff() {
   const showToast = useToast();
-  const [staff, setStaff] = useState([]);
+  const [rawStaff, setStaff] = useState([]);
   const [candidates, setCandidates] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [query, setQuery] = useState('');
@@ -48,6 +52,8 @@ export default function AdminStaff() {
   );
   useEffect(() => subscribeCandidates(setCandidates), []);
 
+  // people hired before start dates were kept here show the one from their hire
+  const staff = useMemo(() => withStartDates(rawStaff, candidates), [rawStaff, candidates]);
   const departments = useDepartments(candidates);
   const toBackfill = useMemo(() => hiresToBackfill(candidates, staff), [candidates, staff]);
 
@@ -122,7 +128,7 @@ export default function AdminStaff() {
         </div>
 
         <p className="staff-hint">
-          <Cake size={14} /> Birthdays from this list show on the Bulletin board. Only the month and day are kept.
+          <Cake size={14} /> Birthdays and work anniversaries from this list show on the Bulletin board. Only the month and day of a birthday are kept.
         </p>
 
         <div className="staff-toolbar">
@@ -168,7 +174,10 @@ export default function AdminStaff() {
                 <strong>{person.name}</strong>
                 {person.department && <DepartmentTag name={person.department} list={departments} />}
               </div>
-              <span className="staff-birthday">{formatBirthday(person.birthday)}</span>
+              <span className="staff-birthday">
+                {formatBirthday(person.birthday)}
+                {person.start_date && <small>Since {formatStartDate(person.start_date)}</small>}
+              </span>
               <span>{person.active === false && <span className="staff-pill">Archived</span>}</span>
               <div className="hired-row-actions">
                 <button type="button" className="secondary-button" onClick={() => setEditing(person)}>
@@ -206,6 +215,7 @@ function StaffDialog({ person, departments, onClose }) {
   const [department, setDepartment] = useState(person.department ?? '');
   const [month, setMonth] = useState(person.birthday ? Number(person.birthday.slice(0, 2)) : 0);
   const [day, setDay] = useState(person.birthday ? Number(person.birthday.slice(3)) : 0);
+  const [startDate, setStartDate] = useState(person.start_date ?? '');
   const [archived, setArchived] = useState(person.active === false);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(person.photo_url ?? null);
@@ -227,6 +237,7 @@ function StaffDialog({ person, departments, onClose }) {
     name !== (person.name ?? '') ||
     department !== (person.department ?? '') ||
     birthday !== (person.birthday ?? null) ||
+    startDate !== (person.start_date ?? '') ||
     archived !== (person.active === false) ||
     Boolean(file) ||
     crop !== (person.photo_crop ?? null);
@@ -251,6 +262,7 @@ function StaffDialog({ person, departments, onClose }) {
       name: name.trim(),
       department: department || null,
       birthday,
+      start_date: startDate || null,
       photo_url,
       photo_crop: photo_url ? crop : null,
       active: !archived,
@@ -296,6 +308,9 @@ function StaffDialog({ person, departments, onClose }) {
             ))}
           </select>
         </div>
+
+        <label className="form-label" htmlFor="staff-start">Start date (for work anniversaries)</label>
+        <input id="staff-start" type="date" className="form-input" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
 
         <span className="form-label">Photo</span>
         <div className="staff-photo-field">

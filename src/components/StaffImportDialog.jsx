@@ -46,7 +46,7 @@ export default function StaffImportDialog({ staff, onClose }) {
   return (
     <NativeDialog title="Import staff spreadsheet" onClose={onClose}>
       <p className="vb-properties-hint">
-        Save your spreadsheet as CSV. Columns: name, department, birthday. People already listed are
+        Save your spreadsheet as CSV. Columns: name, department, birthday, start date. People already listed are
         matched by name and updated; empty cells never erase anything.
       </p>
       <label className="secondary-button staff-import-pick">

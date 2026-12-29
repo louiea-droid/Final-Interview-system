@@ -7084,7 +7084,8 @@ a.vb-toolbar-button {
 }
 
 /* Add form: name/course were filled from the photo's file name */
-.filled-from-file-hint {
+.filled-from-file-hint,
+.duplicate-name-hint {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -7093,7 +7094,13 @@ a.vb-toolbar-button {
   font-size: 12px;
 }
 
-.filled-from-file-hint:empty {
+.duplicate-name-hint svg {
+  flex: none;
+  color: #d99a2b;
+}
+
+.filled-from-file-hint:empty,
+.duplicate-name-hint:empty {
   display: none;
 }
 
@@ -10165,7 +10172,7 @@ a.dash-kpi:hover {
 
 .staff-row {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) 70px 80px auto;
+  grid-template-columns: 36px minmax(0, 1fr) 120px 80px auto;
   align-items: center;
   gap: 14px;
   padding: 10px 16px;
@@ -10765,4 +10772,140 @@ img.bulletin-photo-fill {
 
 .admin-layout.light-mode .account-form-error {
   color: #b3261e;
+}
+
+/* ErrorBoundary: drawn outside .admin-layout, so it can't use the admin variables */
+.crash-screen {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  background: #140808;
+  color: #f5ece4;
+}
+
+.crash-screen h1 {
+  margin: 0;
+  font-size: 26px;
+}
+
+.crash-screen p {
+  margin: 0;
+  color: #cdbdb3;
+}
+
+.crash-screen button {
+  padding: 10px 22px;
+  border: 0;
+  border-radius: 8px;
+  background: #e0b65a;
+  color: #241206;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.crash-screen button:focus-visible {
+  outline: 2px solid #f5ece4;
+  outline-offset: 3px;
+}
+
+/* interview time, rating and private notes on the Interviews forms */
+.interview-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.interview-time-add,
+.interview-time-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  justify-self: start;
+  width: fit-content;
+  margin-top: 6px;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.interview-time-clear {
+  margin-top: 0;
+}
+
+.interview-time-add:hover,
+.interview-time-clear:hover {
+  background: var(--card-hover);
+  color: var(--text);
+}
+
+/* the popup is fixed; inside a form popup it must clear the popup's own layer */
+.record-edit-fieldset .time-field-popover {
+  z-index: 200;
+}
+
+.row-time {
+  margin-right: 8px;
+  color: var(--text-soft);
+  font-weight: 700;
+}
+
+.rating {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.rating button {
+  display: inline-flex;
+  padding: 3px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.rating button:focus-visible,
+.interview-time-add:focus-visible,
+.interview-time-clear:focus-visible {
+  outline: 2px solid var(--red-bright);
+}
+
+.rating svg {
+  color: var(--text-muted);
+}
+
+.rating svg.is-on {
+  color: #d99a2b;
+  fill: #d99a2b;
+}
+
+.record-notes {
+  min-height: 68px;
+  resize: vertical;
+}
+
+.candidate-details-notes {
+  grid-column: 1 / -1;
+}
+
+.candidate-details-notes .candidate-details-value {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.staff-birthday small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11px;
 }

@@ -322,6 +322,7 @@ function normalizeBox(box, defaults) {
           showMore: source.showMore === true,
           recentre: source.recentre === true,
           departmentColors: source.departmentColors === true,
+          showTime: source.showTime === true,
           entrance: ENTRANCES[source.entrance] ? source.entrance : 'none',
         }),
   };

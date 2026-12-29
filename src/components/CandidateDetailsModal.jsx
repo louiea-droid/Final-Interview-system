@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { UserRound } from 'lucide-react';
 
 import CandidatePhoto from './CandidatePhoto';
+import Rating from './Rating';
+import { formatTime } from '../lib/interviewTime';
 import { getStatusPillClass } from '../lib/candidateStatus';
 import { isShownOnBoard } from '../lib/candidateVisibility';
 
@@ -111,7 +113,7 @@ export default function CandidateDetailsModal({
             <span className="candidate-details-label">Interview Date</span>
             <span className="candidate-details-value">
               {candidate.interview_date
-                ? formatInterviewDate(candidate.interview_date)
+                ? [formatInterviewDate(candidate.interview_date), formatTime(candidate.interview_time)].filter(Boolean).join(', ')
                 : 'Not scheduled'}
             </span>
           </div>
@@ -129,6 +131,20 @@ export default function CandidateDetailsModal({
               {isShownOnBoard(candidate) ? 'Shown' : 'Hidden'}
             </span>
           </div>
+
+          {candidate.rating && (
+            <div className="candidate-details-field">
+              <span className="candidate-details-label">Rating</span>
+              <span className="candidate-details-value"><Rating value={candidate.rating} /></span>
+            </div>
+          )}
+
+          {candidate.notes && (
+            <div className="candidate-details-field candidate-details-notes">
+              <span className="candidate-details-label">Private notes</span>
+              <span className="candidate-details-value">{candidate.notes}</span>
+            </div>
+          )}
         </div>
       </div>
 

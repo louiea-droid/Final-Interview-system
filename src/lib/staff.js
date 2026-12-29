@@ -25,6 +25,18 @@ export function parseBirthday(text) {
   return null;
 }
 
+/** "2024-03-05", "3/5/2024", "Mar 5, 2024", "5-Mar-24"... -> "YYYY-MM-DD", or null (a year is needed). */
+export function parseStartDate(text) {
+  const value = String(text ?? '').trim();
+  const monthDayPart = parseBirthday(value);
+  const year = value.match(/\d{4}/)?.[0] ?? value.match(/^\d{1,2}[-/][a-z0-9]+[-/](\d{2})$/i)?.[1];
+  if (!monthDayPart || !year) return null;
+  const full = year.length === 4 ? year : `${Number(year) < 80 ? 20 : 19}${year}`;
+  const date = `${full}-${monthDayPart}`;
+  // 29 Feb of a year without one rolls over, so it doesn't survive the round trip
+  return new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) === date ? date : null;
+}
+
 export const nameKey = (name) => String(name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 
 /* One CSV file into lines of fields: quoted fields may hold commas, "" and line breaks. */
@@ -59,6 +71,7 @@ const HEADERS = {
   name: ['name', 'full name', 'employee'],
   department: ['department', 'dept', 'team'],
   birthday: ['birthday', 'birth date', 'birthdate', 'date of birth', 'dob', 'bday'],
+  start: ['start date', 'started', 'date started', 'hire date', 'date hired', 'start_date'],
 };
 
 /** A staff spreadsheet saved as CSV -> rows, plus the lines that couldn't be read. */
@@ -66,7 +79,7 @@ export function parseStaffCsv(text) {
   const [header, ...body] = csvLines(String(text ?? '').replace(/^\uFEFF/, ''));
   const columns = (header?.fields ?? []).map((f) => f.trim().toLowerCase());
   const col = (key) => columns.findIndex((c) => HEADERS[key].includes(c));
-  const at = { name: col('name'), department: col('department'), birthday: col('birthday') };
+  const at = { name: col('name'), department: col('department'), birthday: col('birthday'), start: col('start') };
   if (at.name < 0) return { rows: [], errors: [{ line: 1, reason: 'No "name" column' }] };
 
   const rows = [];
@@ -78,7 +91,10 @@ export function parseStaffCsv(text) {
     const raw = get('birthday');
     const birthday = raw ? parseBirthday(raw) : null;
     if (raw && !birthday) errors.push({ line, reason: `Birthday "${raw}" not understood: ${name} added without one` });
-    rows.push({ name, department: get('department'), birthday });
+    const rawStart = get('start');
+    const start_date = rawStart ? parseStartDate(rawStart) : null;
+    if (rawStart && !start_date) errors.push({ line, reason: `Start date "${rawStart}" not understood: ${name} added without one` });
+    rows.push({ name, department: get('department'), birthday, ...(start_date ? { start_date } : {}) });
   }
   return { rows, errors };
 }
@@ -95,12 +111,13 @@ export function planImport(existing, rows) {
     seen.add(key);
     const person = byName.get(key);
     if (!person) {
-      creates.push({ name: row.name.trim(), department: row.department, birthday: row.birthday, active: true });
+      creates.push({ name: row.name.trim(), department: row.department, birthday: row.birthday, start_date: row.start_date ?? null, active: true });
       continue;
     }
     const patch = {};
     if (row.department && row.department !== person.department) patch.department = row.department;
     if (row.birthday && row.birthday !== person.birthday) patch.birthday = row.birthday;
+    if (row.start_date && row.start_date !== person.start_date) patch.start_date = row.start_date;
     if (Object.keys(patch).length) updates.push({ id: person.id, patch });
   }
   return { creates, updates };
@@ -111,6 +128,7 @@ export function staffFromHire(candidate, patch = {}) {
   return {
     name: candidate.name,
     department: patch.department ?? candidate.department,
+    start_date: patch.start_date ?? candidate.start_date ?? null,
     photo_url: candidate.photo_url ?? null,
     photo_crop: candidate.photo_crop ?? null,
     candidate_id: candidate.id,
@@ -150,6 +168,8 @@ export function staffSyncAction(candidate, patch, linked) {
     if (!linked) return { type: 'insert', values };
     // the Staff page owns the name and photo: only fill in a missing photo
     const update = { department: values.department, candidate_id: candidate.id };
+    // a start date typed or imported for someone else's entry wins; this hire's own follows the hire
+    if (values.start_date && (!linked.start_date || linked.candidate_id === candidate.id)) update.start_date = values.start_date;
     if (!linked.photo_url && values.photo_url) Object.assign(update, { photo_url: values.photo_url, photo_crop: values.photo_crop });
     return { type: 'update', id: linked.id, values: update };
   }

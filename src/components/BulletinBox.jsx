@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import CandidatePhoto from './CandidatePhoto';
-import { birthdayCellLook, birthdayDate, birthdayGrid, birthdayHeading, labelCss, nextItemId } from '../lib/bulletin';
+import { anniversaryText, birthdayCellLook, birthdayDate, birthdayGrid, birthdayHeading, labelCss, nextItemId } from '../lib/bulletin';
 import { boardPx } from '../lib/candidateCard';
 import { fillBoxCss } from '../lib/fill';
 import { departmentColor } from '../lib/hiring';
@@ -169,7 +169,7 @@ function BirthdayGroup({ box, people, departments }) {
 }
 
 function Item({ item, size, wide, departments, box }) {
-  if (item.type === 'birthday' || item.type === 'hire') {
+  if (item.type === 'birthday' || item.type === 'hire' || item.type === 'anniversary') {
     const person = item.person;
     const color = person.department ? departmentColor(person.department, departments) : null;
     return (
@@ -185,7 +185,9 @@ function Item({ item, size, wide, departments, box }) {
           <span className="bulletin-kicker" style={{ fontSize: size(0.06, 26) }}>
             {item.type === 'birthday'
               ? <BirthdayKicker box={box} date={when(person, item.label, box)} />
-              : '👋 Welcome to the team'}
+              : item.type === 'anniversary'
+                ? ['🎉 ' + anniversaryText(item.years), item.label].filter(Boolean).join(' · ')
+                : '👋 Welcome to the team'}
           </span>
           <strong className="bulletin-name" style={{ fontSize: size(0.11, 64) }}>{person.name}</strong>
           {person.department && (

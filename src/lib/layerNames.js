@@ -41,7 +41,7 @@ export function renamedLayer(value, { name, autoLabel }) {
   return next === (name ?? undefined) ? { change: false } : { change: true, name: next };
 }
 
-const BULLETIN_NAMES = { birthdays: 'Birthdays', hires: 'New hires', news: 'Company news', photos: 'Event photos' };
+const BULLETIN_NAMES = { birthdays: 'Birthdays', anniversaries: 'Work anniversaries', hires: 'New hires', news: 'Company news', photos: 'Event photos' };
 
 /** A Bulletin box's name: what it shows when that's one kind, else "Bulletin box 2". */
 export function bulletinLayerName(shows, ordinal) {

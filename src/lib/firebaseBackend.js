@@ -152,8 +152,12 @@ class Query {
 
   async runQuery() {
     if (this.operation === 'select') {
-      const rows = await fetchRows(this.table);
-      return { data: this.sorted(this.matching(rows)), error: null };
+      try {
+        const rows = await fetchRows(this.table);
+        return { data: this.sorted(this.matching(rows)), error: null };
+      } catch (error) {
+        return { data: null, error };
+      }
     }
 
     if (this.operation === 'insert') {

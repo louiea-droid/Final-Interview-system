@@ -26,14 +26,22 @@ export function nowKey(date = new Date()) {
   }).format(date);
 }
 
+/* Someone with an interview time leaves the board this long after it. */
+const MINUTES_AFTER_TIME = 60;
+
 /**
- * Whether the candidate's interview is over at `now` (a nowKey string): from
+ * Whether the candidate's interview is over at `now` (a nowKey string): an
+ * hour after their own interview_time if they have one, else from
  * `hideTime` ("HH:MM") on their interview day, or, with no time, once that
  * day has ended. Undated candidates never are.
  */
 export function isPastInterview(candidate, now, hideTime = '') {
   const date = candidate.interview_date;
   if (!date) return false;
+  if (candidate.interview_time) {
+    const end = new Date(`${date}T${candidate.interview_time}:00Z`).getTime() + MINUTES_AFTER_TIME * 60000;
+    return now >= new Date(end).toISOString().slice(0, 16).replace('T', ' ');
+  }
   return hideTime ? now >= `${date} ${hideTime}` : now.slice(0, 10) > date;
 }
 

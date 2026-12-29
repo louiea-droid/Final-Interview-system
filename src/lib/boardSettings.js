@@ -24,7 +24,7 @@ export const DEFAULT_BOARD_SETTINGS = {
   rotation: normalizeRotation(undefined),
 };
 
-function normalizeBoardSettings(data) {
+export function normalizeBoardSettings(data) {
   const time = data?.hidePastTime;
   return {
     hideEmptyCandidates: data?.hideEmptyCandidates === true,

@@ -1,10 +1,9 @@
 rules_version = '2';
 
-// The public board reads everything except photo-upload submissions and the
-// upload-link codes; only the admin account can change anything.
+// Everything is admin-only unless a block below opens it. The public board
+// reads its people from publicBoard/data, a copy an open admin page keeps up to
+// date (src/lib/publicBoardSync.js) - never the full candidate or staff lists.
 // Add another admin by appending their Firebase Auth UID to the list.
-// Rules are OR'd, so the private collections are excluded from the public
-// read here rather than denied in their own blocks.
 service cloud.firestore {
   match /databases/{database}/documents {
     function isAdmin() {
@@ -12,16 +11,28 @@ service cloud.firestore {
         && request.auth.uid in ['tNRXV3YjwghpgnORmJrOPcGgHKr2'];
     }
 
-    match /{coll}/{rest=**} {
-      allow read: if coll != 'submissions' && coll != 'uploadLinks';
-      allow write: if isAdmin();
+    match /{document=**} {
+      allow read, write: if isAdmin();
+    }
+
+    // What the public board draws. Drafts, templates and history are not here.
+    match /publicBoard/{id} {
+      allow read: if true;
+    }
+    match /settings/{id} {
+      allow get: if id in ['board', 'boardLayout', 'welcomeLayout', 'bulletinLayout', 'announcementStyle', 'departments'];
+    }
+    match /announcements/{id} {
+      allow read: if true;
+    }
+    match /albums/{id} {
+      allow read: if true;
     }
 
     // Knowing a code is the only way to use it: anyone may fetch one by id,
     // only the admin may list them (see src/lib/firebase/uploads.js).
     match /uploadLinks/{code} {
       allow get: if true;
-      allow list: if isAdmin();
     }
 
     function activeLink(code) {
@@ -33,7 +44,6 @@ service cloud.firestore {
 
     // Photos sent from the public /upload/:code page (uploadSubmissions.js).
     match /submissions/{id} {
-      allow read, update, delete: if isAdmin();
       allow create: if activeLink(request.resource.data.code)
         && request.resource.data.keys().hasOnly(['name', 'course', 'interview_date', 'photo_path', 'file_name', 'code', 'created_at'])
         && request.resource.data.keys().hasAll(['name', 'course', 'interview_date', 'photo_path', 'file_name', 'code', 'created_at'])

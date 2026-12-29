@@ -32,13 +32,14 @@ public/visual/      board artwork (logo, petals, background video)
 ## Things worth knowing
 
 - **There is no server.** Access control lives in `firestore.rules` and
-  `storage.rules`: anyone can read, only the admin UIDs listed there can
-  write. Deploy them with `firebase deploy --only firestore:rules,storage`.
+  `storage.rules`: only the admin UIDs listed there can read or write, except
+  what the public board needs. Deploy them with `firebase deploy --only firestore:rules,storage`.
 - Saved photos can't be read back into a canvas (the Storage bucket has no
   CORS), so crops are stored as `photo_crop` percentages and drawn with
   `src/components/CandidatePhoto.jsx`.
-- `/visual` is the public board; it reads candidates live through
-  `subscribeCandidates`, which also fires on changes made in another tab.
+- `/visual` is the public board; it reads people live from `publicBoard/data`,
+  a copy an open admin page keeps up to date (`src/lib/publicBoardSync.js`).
+  A field missing from `src/lib/publicBoard.js` never reaches the TV.
 - `/admin/*` sits behind `src/components/RequireAuth.jsx`.
 - `/upload/:code` is the public photo upload page (`UploadPhotos.jsx`).
   Photos go to Storage `submissions/{code}/` plus a Firestore `submissions`
@@ -47,7 +48,7 @@ public/visual/      board artwork (logo, petals, background video)
   read in the rules. The link is managed in Settings; uploads wait in the
   Records "New uploads" inbox. Pure helpers: `src/lib/uploadSubmissions.js`.
 - Firestore `staff` (everyone in the company, for birthdays on the Bulletin
-  board) and `albums` (event photos) are public-read like candidates; see
+  board) is admin-only like candidates; `albums` (event photos) is public. See
   `src/lib/staff.js` and `src/lib/bulletin.js`.
 - `resetLocalData()` in `localBackend.js` clears stored data and restores the
   sample candidates.

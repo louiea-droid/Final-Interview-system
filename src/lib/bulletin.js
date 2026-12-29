@@ -11,10 +11,11 @@ import { cleanLayerName } from './layerNames.js';
 import { normalizeOpacity } from './opacity.js';
 import { normalizeStroke } from './shapeStyle.js';
 
-export const BULLETIN_KINDS = ['birthdays', 'hires', 'news', 'photos'];
+export const BULLETIN_KINDS = ['birthdays', 'anniversaries', 'hires', 'news', 'photos'];
 
 export const BULLETIN_KIND_LABELS = {
   birthdays: 'Birthdays',
+  anniversaries: 'Work anniversaries',
   hires: 'New hires',
   news: 'Company news',
   photos: 'Event photos',
@@ -23,7 +24,8 @@ export const BULLETIN_KIND_LABELS = {
 const MAX_NEWS = 6;
 const MAX_HIRES = 10;
 const MAX_ALBUM_PHOTOS = 8;
-const HIRE_WINDOW_DAYS = 7;
+const MAX_ANNIVERSARIES = 10;
+export const HIRE_WINDOW_DAYS = 7;
 
 /* An announcement with no `show_in` predates the Bulletin board: strip only. */
 export const showsInStrip = (a) => !a.show_in || a.show_in === 'strip' || a.show_in === 'both';
@@ -38,24 +40,43 @@ function birthdayKeysFor(dayKey) {
   return monthDay === '02-28' && !isLeapYear(Number(dayKey.slice(0, 4))) ? [monthDay, '02-29'] : [monthDay];
 }
 
-/**
- * Today's birthdays. On a Friday the weekend's are shown too, labelled with
- * their day, so nobody's birthday falls on a day the office is empty.
- */
-export function birthdaysOn(staff, dayKey) {
+/* The people whose yearly day (`dayOf(person)`, "MM-DD") is `dayKey`. On a Friday the
+   weekend's are included, labelled with their day, so nobody's falls on a day the office is empty. */
+function yearlyOn(staff, dayKey, dayOf) {
   const days = [{ key: dayKey, label: null }];
   if (weekday(dayKey) === 5) {
     days.push({ key: addDays(dayKey, 1), label: 'Saturday' }, { key: addDays(dayKey, 2), label: 'Sunday' });
   }
-  const people = (staff ?? []).filter((person) => person.active !== false && person.birthday);
+  const people = (staff ?? []).filter((person) => person.active !== false && dayOf(person));
   return days.flatMap(({ key, label }) => {
     const keys = birthdayKeysFor(key);
     return people
-      .filter((person) => keys.includes(person.birthday))
+      .filter((person) => keys.includes(dayOf(person)))
       .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
-      .map((person) => ({ person, label }));
+      .map((person) => ({ person, label, year: Number(key.slice(0, 4)) }));
   });
 }
+
+/** Today's birthdays (on a Friday, the weekend's too). */
+export const birthdaysOn = (staff, dayKey) =>
+  yearlyOn(staff, dayKey, (person) => person.birthday).map(({ person, label }) => ({ person, label }));
+
+/** Today's work anniversaries, same Friday rule; `years` is 1 or more, so a first day is never one. */
+export const anniversariesOn = (staff, dayKey) =>
+  yearlyOn(staff, dayKey, (person) => person.start_date?.slice(5))
+    .map(({ person, label, year }) => ({ person, label, years: year - Number(person.start_date.slice(0, 4)) }))
+    .filter(({ years }) => years >= 1);
+
+/** Staff with no start date of their own take it from the hire they're linked to. */
+export function withStartDates(staff, candidates) {
+  const starts = new Map((candidates ?? []).filter((c) => c.status === 'Hired').map((c) => [c.id, c.start_date]));
+  return (staff ?? []).map((person) =>
+    person.start_date || !starts.get(person.candidate_id) ? person : { ...person, start_date: starts.get(person.candidate_id) }
+  );
+}
+
+/** "2 years with us" */
+export const anniversaryText = (years) => `${years} ${years === 1 ? 'year' : 'years'} with us`;
 
 /** Hires who started in the last 7 days (today included), newest start first. */
 export function recentHires(candidates, dayKey) {
@@ -98,7 +119,7 @@ export function liveAlbums(albums, dayKey) {
 }
 
 /**
- * Everything one box cycles through, in order: birthdays, new hires, news,
+ * Everything one box cycles through, in order: birthdays, anniversaries, new hires, news,
  * then event photos (each album capped at 8). `now` is "YYYY-MM-DD HH:MM".
  * With `group`, all the birthdays are one item (see groupsBirthdays).
  */
@@ -111,6 +132,11 @@ export function bulletinItems(shows, data, now, group = false) {
       if (people.length) items.push({ type: 'birthdays', id: 'birthdays', people });
     } else {
       for (const { person, label } of people) items.push({ type: 'birthday', id: `birthday-${person.id}`, person, label });
+    }
+  }
+  if (shows.anniversaries) {
+    for (const { person, label, years } of anniversariesOn(withStartDates(data.staff, data.candidates), day).slice(0, MAX_ANNIVERSARIES)) {
+      items.push({ type: 'anniversary', id: `anniversary-${person.id}`, person, label, years });
     }
   }
   if (shows.hires) {
@@ -140,6 +166,7 @@ export function bulletinItems(shows, data, now, group = false) {
 
 const SAMPLES = {
   birthdays: { type: 'birthday', person: { id: 'sample', name: 'Ana Reyes', department: 'Marketing' }, label: null },
+  anniversaries: { type: 'anniversary', person: { id: 'sample', name: 'Dan Lopez', department: 'Sales' }, label: null, years: 2 },
   hires: { type: 'hire', person: { id: 'sample', name: 'Ben Cruz', department: 'Finance' } },
   news: { type: 'news', headline: 'Company news', message: 'Your news posts show here.', photo_url: null, photo_crop: null },
   photos: { type: 'photo', title: 'Event photos', url: null },
@@ -290,8 +317,11 @@ const DEFAULT_BULLETIN_STROKE = { color: '#c9a03c', width: 1, style: 'solid' };
 const clamp = (value, min, max, fallback) => (Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback);
 
 function normalizeShows(raw) {
-  if (!raw || typeof raw !== 'object') return Object.fromEntries(BULLETIN_KINDS.map((kind) => [kind, true]));
-  return Object.fromEntries(BULLETIN_KINDS.map((kind) => [kind, raw[kind] !== false]));
+  const stored = raw && typeof raw === 'object' ? raw : {};
+  // anniversaries came later, so a box saved before them stays as it was
+  return Object.fromEntries(
+    BULLETIN_KINDS.map((kind) => [kind, kind === 'anniversaries' ? stored[kind] === true : stored[kind] !== false])
+  );
 }
 
 /** Stored Bulletin boxes, cleaned: anything without an id is dropped. */

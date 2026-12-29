@@ -6,11 +6,11 @@ import {
   labelCss,
   normalizeLabelStyle,
   DEFAULT_BIRTHDAY_TITLE,
-  BULLETIN_KINDS, birthdaysOn, bulletinItems, bulletinNews, liveAlbums, normalizeBulletins, recentHires,
+  BULLETIN_KINDS, anniversariesOn, anniversaryText, withStartDates, birthdaysOn, bulletinItems, bulletinNews, liveAlbums, normalizeBulletins, recentHires,
   sampleItems, groupsBirthdays, birthdayGrid, birthdayDate, birthdayCellLook, showsInBulletin, showsInStrip, albumEnded, movePhoto, normalizeRotation, nextRotationBoard, boardHasContent, nextItemId,
 } from './bulletin.js';
 
-assert.deepEqual(BULLETIN_KINDS, ['birthdays', 'hires', 'news', 'photos']);
+assert.deepEqual(BULLETIN_KINDS, ['birthdays', 'anniversaries', 'hires', 'news', 'photos']);
 
 // strip / bulletin placement; missing = strip
 assert.equal(showsInStrip({}), true);
@@ -34,6 +34,20 @@ assert.deepEqual(birthdaysOn(staff, '2027-02-28').map((x) => x.person.id), ['f']
 assert.deepEqual(birthdaysOn(staff, '2027-02-26').map((x) => [x.person.id, x.label]), [['f', 'Sunday']]); // Friday covers Sun 28th
 assert.deepEqual(birthdaysOn(staff, '2028-02-28').map((x) => x.person.id), []); // leap year: waits for the 29th
 assert.deepEqual(birthdaysOn(staff, '2028-02-29').map((x) => x.person.id), ['f']);
+
+// anniversaries: whole years, never the first day; weekend ones on Friday; hire dates fill in
+const starters = [
+  { id: 'two', name: 'Two', start_date: '2024-12-18' },
+  { id: 'sat', name: 'Sat', start_date: '2025-12-19' },
+  { id: 'new', name: 'New', start_date: '2026-12-18' },
+  { id: 'left', name: 'Left', start_date: '2020-12-18', active: false },
+  { id: 'hire', name: 'Hire', candidate_id: 'c1' },
+];
+const dated = withStartDates(starters, [{ id: 'c1', status: 'Hired', start_date: '2023-12-18' }]);
+assert.deepEqual(anniversariesOn(dated, '2026-12-18').map((x) => [x.person.id, x.years, x.label]), [['hire', 3, null], ['two', 2, null], ['sat', 1, 'Saturday']]);
+assert.deepEqual(anniversariesOn([{ id: 'ny', start_date: '2024-01-01' }], '2027-01-01').map((x) => x.years), [3]);
+assert.equal(anniversaryText(1), '1 year with us');
+assert.equal(anniversaryText(2), '2 years with us');
 
 const hires = [
   { id: 'h1', status: 'Hired', start_date: '2026-12-18', name: 'Zed' },
@@ -91,7 +105,7 @@ assert.deepEqual(sampleItems({ birthdays: true, hires: false, news: true, photos
 // normaliser
 assert.deepEqual(normalizeBulletins(undefined), []);
 const [b] = normalizeBulletins([{ id: 'b1', x: 50, y: 50, width: 40, height: 60, shows: 'junk', seconds: 999 }]);
-assert.deepEqual(b.shows, { birthdays: true, hires: true, news: true, photos: true });
+assert.deepEqual(b.shows, { birthdays: true, anniversaries: false, hires: true, news: true, photos: true });
 assert.equal(b.seconds, 60);
 assert.equal(b.visible, true);
 assert.equal(b.stroke.width, 1);

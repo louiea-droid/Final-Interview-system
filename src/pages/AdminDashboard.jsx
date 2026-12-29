@@ -18,6 +18,7 @@ import {
   UsersRound,
 } from 'lucide-react';
 
+import { formatTime } from '../lib/interviewTime';
 import { firebaseClient, subscribeAnnouncements, subscribeCandidates } from '../lib/firebaseBackend';
 import {
   formatScheduledTime,
@@ -358,7 +359,7 @@ export default function AdminPage() {
                         )}
                         <span>
                           <span className="candidate-name">{candidate.name}</span>
-                          <span className="candidate-course">{candidate.course || 'No course'}</span>
+                          <span className="candidate-course">{[formatTime(candidate.interview_time), candidate.course || 'No course'].filter(Boolean).join(' · ')}</span>
                         </span>
                       </button>
                       {candidate.status && (

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   CalendarDays,
+  Clock,
   GripVertical,
   Inbox,
   List,
@@ -10,6 +11,7 @@ import {
   Search,
   Trash2,
   UserRound,
+  TriangleAlert,
   WandSparkles,
   X,
 } from 'lucide-react';
@@ -25,6 +27,7 @@ import { getStatusPillClass } from '../lib/candidateStatus';
 import CandidateDetailsModal from '../components/CandidateDetailsModal';
 import CandidatePhoto from '../components/CandidatePhoto';
 import { pickImageFile } from '../lib/imageFiles';
+import { findDuplicate } from '../lib/duplicateNames';
 import { infoFromFileName } from '../lib/photoFileName';
 import { pendingRows } from '../lib/uploadSubmissions';
 import {
@@ -40,6 +43,9 @@ import { photoQueue } from '../lib/backgroundRemover';
 import TablePagination from '../components/TablePagination';
 import PhotoCropModal from '../components/PhotoCropModal';
 import DateField from '../components/DateField';
+import InterviewTimeField from '../components/InterviewTimeField';
+import Rating from '../components/Rating';
+import { formatTime, isTime, sortByTime } from '../lib/interviewTime';
 import CapsFixInput from '../components/CapsFixInput';
 import { useToast } from '../components/ToastProvider';
 import HireDialog from '../components/HireDialog';
@@ -55,6 +61,7 @@ function createEmptyAddForm() {
     no_photo: false,
     course: '',
     interview_date: '',
+    interview_time: '',
   };
 }
 
@@ -223,8 +230,22 @@ export default function CandidatesPage() {
   const [draggingId, setDraggingId] = useState(null);
 
   async function moveCandidate(dateCandidates, draggedId, targetId) {
-    const { changes } = reorderGroup(dateCandidates, draggedId, targetId);
-    if (!changes.length) return;
+    await saveOrder(reorderGroup(dateCandidates, draggedId, targetId).changes);
+  }
+
+  /* The whole date, not just the rows on this page of the list. */
+  async function sortDateByTime(date) {
+    const group = candidates.filter((c) => getInterviewDateKey(c.interview_date) === date).sort(bySortOrder);
+    const { changes } = sortByTime(group);
+    if (!changes.length) {
+      showToast.info('Already in time order.');
+      return;
+    }
+    if (await saveOrder(changes)) showToast.success('Sorted by interview time.');
+  }
+
+  async function saveOrder(changes) {
+    if (!changes.length) return true;
 
     const next = new Map(changes.map((change) => [change.id, change.sort_order]));
     setCandidates((current) =>
@@ -243,6 +264,7 @@ export default function CandidatesPage() {
       showToast.error(`Unable to save the new order: ${failed.error.message}`);
       loadCandidates();
     }
+    return !failed;
   }
 
   const pageCandidates = useMemo(
@@ -290,6 +312,9 @@ export default function CandidatesPage() {
         name: candidate.name,
         course: candidate.course ?? '',
         interview_date: candidate.interview_date ?? '',
+        interview_time: candidate.interview_time ?? '',
+        notes: candidate.notes ?? '',
+        rating: candidate.rating ?? null,
         status: candidate.status,
         photo_file: null,
         photo_crop: candidate.photo_crop ?? null,
@@ -334,6 +359,9 @@ export default function CandidatesPage() {
             photo_crop: photoUrl ? candidate.photo_crop : null,
             course: candidate.course || null,
             interview_date: candidate.interview_date || null,
+            interview_time: candidate.interview_time || null,
+            notes: candidate.notes.trim() || null,
+            rating: candidate.rating,
             status: statusOnSave(candidate.status, existingCandidate ?? {}),
           })
           .eq('id', candidate.id)
@@ -783,6 +811,7 @@ export default function CandidatesPage() {
           photo_crop: uploadResults[index].photoUrl ? form.photo_crop : null,
           course: form.course || null,
           interview_date: form.interview_date || null,
+          interview_time: form.interview_time || null,
           status: 'Scheduled',
           interview_type: 'Final Interview',
           sort_order: baseOrder + index,
@@ -943,6 +972,17 @@ export default function CandidatesPage() {
                   </div>
 
                   <div className="date-heading-actions">
+                    {date !== 'unscheduled' && dateCandidates.some((candidate) => isTime(candidate.interview_time)) && (
+                      <button
+                        type="button"
+                        className="edit-button date-edit-button"
+                        onClick={() => sortDateByTime(date)}
+                        aria-label={`Sort ${formatInterviewGroup(date)} by interview time`}
+                      >
+                        <Clock size={13} />
+                        Sort by time
+                      </button>
+                    )}
                     <button
                       type="button"
                       role="switch"
@@ -1031,7 +1071,10 @@ export default function CandidatesPage() {
                         aria-label={`View ${candidate.name}'s details`}
                       >
                         <h3>{candidate.name}</h3>
-                        <span>{candidate.course || 'No course'}</span>
+                        <span>
+                          {isTime(candidate.interview_time) && <b className="row-time">{formatTime(candidate.interview_time)}</b>}
+                          {candidate.course || 'No course'}
+                        </span>
                       </button>
 
                       <div className="candidate-directory-edit">
@@ -1330,6 +1373,31 @@ export default function CandidatesPage() {
                       value={editForm.interview_date}
                       onChange={(next) => updateEditForm(editForm.id, 'interview_date', next)}
                     />
+                    <InterviewTimeField
+                      name={editForm.name}
+                      value={editForm.interview_time}
+                      onChange={(next) => updateEditForm(editForm.id, 'interview_time', next)}
+                    />
+                  </div>
+
+                  <div className="record-edit-field">
+                    <label className="form-label" htmlFor={`record-notes-${editForm.id}`}>
+                      Private notes and rating
+                    </label>
+                    <Rating
+                      name={editForm.name}
+                      value={editForm.rating}
+                      onChange={(next) => updateEditForm(editForm.id, 'rating', next)}
+                    />
+                    <textarea
+                      id={`record-notes-${editForm.id}`}
+                      className="form-input form-textarea record-notes"
+                      rows={3}
+                      maxLength={2000}
+                      placeholder="Only admins can see this."
+                      value={editForm.notes}
+                      onChange={(event) => updateEditForm(editForm.id, 'notes', event.target.value)}
+                    />
                   </div>
                 </div>
               ))}
@@ -1423,6 +1491,7 @@ export default function CandidatesPage() {
                   form={form}
                   index={index}
                   canRemove={addForms.length > 1}
+                  duplicate={findDuplicate(addForms, index, candidates)}
                   onChange={updateAddForm}
                   onRemove={removeAddCandidate}
                   onNoPhotoChange={setAddFormNoPhoto}
@@ -1600,6 +1669,7 @@ function AddCandidateCard({
   form,
   index,
   canRemove,
+  duplicate,
   onChange,
   onRemove,
   onNoPhotoChange,
@@ -1688,6 +1758,14 @@ function AddCandidateCard({
         value={form.name}
         onValueChange={(value) => onChange(form.localId, 'name', value)}
       />
+      <p className="duplicate-name-hint" role="status">
+        {duplicate && (
+          <>
+            <TriangleAlert size={13} aria-hidden="true" />
+            {duplicateText(duplicate)}
+          </>
+        )}
+      </p>
 
       <label className="form-label" htmlFor={`add-course-${form.localId}`}>
         Course
@@ -1717,8 +1795,21 @@ function AddCandidateCard({
         value={form.interview_date}
         onChange={(next) => onChange(form.localId, 'interview_date', next)}
       />
+      <InterviewTimeField
+        name={form.name || `candidate ${index + 1}`}
+        value={form.interview_time}
+        onChange={(next) => onChange(form.localId, 'interview_time', next)}
+      />
     </div>
   );
+}
+
+function duplicateText({ candidate, card }) {
+  if (card) return `Same name as Candidate ${card}. You can still add both.`;
+  const when = candidate.interview_date
+    ? `interview ${formatInterviewDate(candidate.interview_date)}`
+    : 'not scheduled';
+  return `${candidate.name} is already on the list (${when}). You can still add them.`;
 }
 
 function formatInterviewDate(date) {

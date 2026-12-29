@@ -8,6 +8,7 @@ import './styles/fonts.css';
 import './styles/admin-shell.css';
 import './styles/login.css';
 
+import ErrorBoundary from './components/ErrorBoundary';
 import { ToastProvider } from './components/ToastProvider';
 
 // lazy too: it brings in Firebase Auth, which the TV and phone uploaders never need
@@ -28,6 +29,7 @@ const UploadPhotos = lazy(() => import('./pages/UploadPhotos'));
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
+    <ErrorBoundary>
     <BrowserRouter>
       <ToastProvider>
         {/* each page is its own chunk: the TV board and phone uploaders skip the admin code */}
@@ -83,5 +85,6 @@ createRoot(document.getElementById('root')).render(
         </Suspense>
       </ToastProvider>
     </BrowserRouter>
+    </ErrorBoundary>
   </StrictMode>
 );

@@ -1,6 +1,7 @@
 rules_version = '2';
 
-// Candidate photos are public on the board; only the admin account uploads.
+// Photos open for anyone who has their exact address (the board needs that);
+// only the admin account can list or upload them.
 // Keep the UID list in step with firestore.rules.
 service firebase.storage {
   match /b/{bucket}/o {
@@ -11,7 +12,8 @@ service firebase.storage {
 
     // Board videos: matches MAX_VIDEO_BYTES (200MB) in useBoardLayoutEditor.js.
     match /board-videos/{file} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if isAdmin();
       allow write: if isAdmin()
         && request.resource.size < 200 * 1024 * 1024
         && request.resource.contentType.matches('video/(mp4|webm|ogg|quicktime)');
@@ -20,7 +22,8 @@ service firebase.storage {
     // Everything is public except photos sent from the upload page. Rules are
     // OR'd, so submissions/ is excluded here rather than denied below.
     match /{folder}/{allPaths=**} {
-      allow read: if folder != 'submissions';
+      allow get: if folder != 'submissions';
+      allow list: if isAdmin();
       allow write: if isAdmin()
         && request.resource.size < 10 * 1024 * 1024
         && request.resource.contentType.matches('image/.*');

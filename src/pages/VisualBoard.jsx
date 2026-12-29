@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import FullscreenSwitch from "../components/FullscreenSwitch";
 import { subscribeAlbums, subscribeAnnouncements, subscribeCandidates, subscribeStaff } from "../lib/firebaseBackend";
+import { subscribePublicBoard } from "../lib/publicBoardSync";
 import BulletinBox, { bulletinBoxStyle } from "../components/BulletinBox";
 import { boardHasContent, bulletinItems, groupsBirthdays, nextRotationBoard, showsInStrip } from "../lib/bulletin";
 import { boardCandidates, nowKey, welcomeInterns } from "../lib/candidateVisibility";
@@ -240,25 +241,25 @@ export default function DisplayPage({ usePublished = true }) {
   /* =========================================================
      LOAD CANDIDATES (live)
 
-     subscribeCandidates both delivers the current candidates
-     and keeps them in step afterwards, so this one
-     subscription covers the initial load and every later
-     change - including edits made in another tab.
+     /visual reads the public copy, which holds the staff it
+     needs too. The signed-in draft preview and the export
+     read the full lists, which only admins can.
   ========================================================= */
 
+  const [staff, setStaff] = useState([]);
   useEffect(() => {
+    if (usePublished) {
+      return subscribePublicBoard((people) => {
+        setRawCandidates(people.candidates);
+        setStaff(people.staff);
+        setLoading(false);
+      });
+    }
     return subscribeCandidates((rows) => {
-      /*
-       * Candidates hidden from the board in the admin panel are
-       * dropped here, before the sets are worked out, so a hidden
-       * candidate never leaves an empty slot behind.
-       */
-
       setRawCandidates(rows);
-
       setLoading(false);
     });
-  }, []);
+  }, [usePublished]);
 
   /* =========================================================
      LOAD ANNOUNCEMENTS (live)
@@ -344,9 +345,8 @@ export default function DisplayPage({ usePublished = true }) {
   const hasBulletins =
     layout.bulletins.some(isVisible) ||
     (rotating && Object.values(rotationLayouts).some((other) => other.bulletins.some(isVisible)));
-  const [staff, setStaff] = useState([]);
   const [albums, setAlbums] = useState([]);
-  useEffect(() => (hasBulletins ? subscribeStaff(setStaff) : undefined), [hasBulletins]);
+  useEffect(() => (hasBulletins && !usePublished ? subscribeStaff(setStaff) : undefined), [hasBulletins, usePublished]);
   useEffect(() => (hasBulletins ? subscribeAlbums(setAlbums) : undefined), [hasBulletins]);
   const bulletinData = useMemo(
     () => ({ staff, candidates: rawCandidates, announcements: rawAnnouncements, albums }),
@@ -491,6 +491,7 @@ export default function DisplayPage({ usePublished = true }) {
           look={normalizeCardSettings(box)}
           detailField={DETAIL_FIELD[board]}
           emptyText={EMPTY_TEXT[board]}
+          showTime={board === "candidates" && box.showTime}
           barColorsFor={box.departmentColors ? (c) => departmentColor(c.department, departments) : null}
         />
       </div>
@@ -602,6 +603,7 @@ export default function DisplayPage({ usePublished = true }) {
           candidate={slot.person ?? {}}
           more={slot.more}
           look={slotLook(box, slot.card)}
+          showTime={board === "candidates" && box.showTime}
           detailField={DETAIL_FIELD[board]}
           barColors={box.departmentColors && slot.person ? departmentColor(slot.person.department, departments) : null}
         />

@@ -23,7 +23,11 @@ export function reorderGroup(group, draggedId, targetId) {
   const moved = [...group];
   const [dragged] = moved.splice(from, 1);
   moved.splice(to, 0, dragged);
+  return reorderTo(group, moved);
+}
 
+/** `group` put into the order of `moved` (the same people), sharing out the group's own numbers. */
+export function reorderTo(group, moved) {
   /* Tied numbers (older rows) would leave the new order up to chance, so
      each slot is kept at least one above the one before it. */
   const slots = group.map((candidate) => Number(candidate.sort_order) || 0).sort((a, b) => a - b);

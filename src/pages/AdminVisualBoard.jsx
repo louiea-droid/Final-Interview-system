@@ -1658,6 +1658,7 @@ function BoardEditor({ board, clip, setClip }) {
               candidate={person ?? { name: 'Empty slot' }}
               more={more}
               look={slotLook(layout.candidates, card)}
+              showTime={board === 'candidates' && layout.candidates.showTime}
               detailField={DETAIL_FIELD[board]}
               barColors={person ? barColorsFor?.(person) ?? null : null}
             />
@@ -1700,6 +1701,7 @@ function BoardEditor({ board, clip, setClip }) {
               candidates={sampleCards ?? candidates}
               detailField={DETAIL_FIELD[board]}
               emptyText={EMPTY_TEXT[board]}
+              showTime={board === 'candidates' && box.showTime}
               perRow={box.perRow ?? 2}
               secondsPerCard={box.secondsPerCard ?? 4}
               look={normalizeCardSettings(box)}
@@ -3093,6 +3095,17 @@ function BoardEditor({ board, clip, setClip }) {
                               The TV plays it once, card after card, when the board loads or someone new appears.
                             </p>
                           </>
+                        )}
+
+                        {board === 'candidates' && (
+                          <label className="settings-option">
+                            <span className="settings-option-label">Show interview times on the cards</span>
+                            <input
+                              type="checkbox"
+                              checked={layout.candidates.showTime}
+                              onChange={(event) => editor.updateElement('candidates', null, { showTime: event.target.checked })}
+                            />
+                          </label>
                         )}
 
                         {board === 'welcome' && (

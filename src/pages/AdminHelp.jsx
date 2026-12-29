@@ -17,7 +17,7 @@ const SECTIONS = [
     title: 'Adding candidates',
     steps: [
       'Open Interviews and click Add Candidate.',
-      'For each person, fill in the name, course, interview date and photo. You can drop a photo onto the photo box. Click Add another candidate for more.',
+      'For each person, fill in the name, course, interview date and photo. "Add a time" is optional. If the name is already on the list, a note says so; you can still add them. You can drop a photo onto the photo box. Click Add another candidate for more.',
       'A photo named like "JUAN DELA CRUZ - BS NURSING.png" fills the Name and Course boxes for you.',
       'Click Edit photos. Each photo gets its background removed; check it, fix it with Clean edges, Remove specks or the Brush, or tick Keep original. Click Done. A PNG that already has a see-through background (cut out in Canva, Photos and the like) skips the removal and comes with Keep original ticked.',
       'Click Add Candidate (or Add N Candidates) to save. It stays greyed out until every photo has been edited.',
@@ -38,8 +38,9 @@ const SECTIONS = [
     title: 'Editing candidates',
     steps: [
       'Interviews lists candidates by interview date.',
-      'Edit (on a date) changes that group: names, courses, photos. Click Save Changes.',
+      'Edit (on a date) changes that group: names, courses, photos, interview times, and private notes with a 1 to 5 rating (only admins see those). Click Save Changes.',
       'Drag a row by its grip to change the order on the board.',
+      '"Sort by time" (on a date where someone has an interview time) puts that day in time order; people without a time go last.',
       'The Shown/Hidden switch on a date hides that whole group from the board.',
       'The bin icon deletes one candidate. Click Undo on the message that pops up if it was a mistake.',
       'Tick the boxes beside names (or the box on a date to tick the whole group). A bar appears at the bottom: Set status, Move to date, Show on board, Hide from board, Mark as hired (one start date and department for everyone ticked) or Delete. Set status leaves hired people as Hired.',
@@ -69,6 +70,7 @@ const SECTIONS = [
       'Export PNG saves the board as a picture for sharing.',
       'Templates > Save as template keeps the current layout for later. Each board has its own templates: "Apply a template" lists only the board you are on (Apply has an Undo in its message). Double-click a name (or the pencil) to rename it, and "Copy to…" puts a copy on another board. Templates saved before boards had their own lists show under "Older templates" on every board; "Keep here" moves one to the board you are on.',
       'To copy something to the other board, select it, press Ctrl+C, switch boards, and press Ctrl+V. (Card slots stay on the Welcome board.)',
+      'On the Candidate board, "Show interview times on the cards" (Cards section) adds each person\'s time under their course.',
       'View > Preview a date shows the canvas as it will look tomorrow or on the next interview day (or start date). A gold badge says which day; click Back to today. The TV is not affected.',
       'If the TV loses its internet connection it keeps showing the board, with a small gold dot in the bottom-right corner until it reconnects.',
     ],
@@ -94,9 +96,9 @@ const SECTIONS = [
     steps: [
       'The Bulletin board is a third board for the TV, for staff walking past: birthdays, new hires, company news and event photos. Open it in Visual Board with the "Candidate board | Welcome board | Bulletin board" switch.',
       'The first time you open it, it starts with a big box on the left (company news and event photos) and two boxes on the right (Birthdays and New hires). Move and resize them like anything else.',
-      'Each box is a "Bulletin box" (Elements tab). Select one and use "Shows" to tick what it cycles through: Birthdays, New hires, Company news, Event photos. "Seconds per item" sets how long each one stays. With Birthdays ticked, "Show all birthdays together" puts everyone celebrating on one slide, sized to fit (on by default for big boxes, off for small ones). The "Birthday title" section changes the "🎂 Happy birthday!" heading for that box (leave the text empty for no heading) and its font, weight, size, colour, italic/underline, case, shadow and letter spacing. "Birthday date" picks how the date reads (Dec 19, December 19, 19 Dec, 12/19, or hidden) and gives it its own look the same way. "Reset look" goes back to the default. To swap the big box and a side box, change what each one shows, or drag them.',
+      'Each box is a "Bulletin box" (Elements tab). Select one and use "Shows" to tick what it cycles through: Birthdays, Work anniversaries (off until you tick it), New hires, Company news, Event photos. "Seconds per item" sets how long each one stays. With Birthdays ticked, "Show all birthdays together" puts everyone celebrating on one slide, sized to fit (on by default for big boxes, off for small ones). The "Birthday title" section changes the "🎂 Happy birthday!" heading for that box (leave the text empty for no heading) and its font, weight, size, colour, italic/underline, case, shadow and letter spacing. "Birthday date" picks how the date reads (Dec 19, December 19, 19 Dec, 12/19, or hidden) and gives it its own look the same way. "Reset look" goes back to the default. To swap the big box and a side box, change what each one shows, or drag them.',
       'You can also add a Bulletin box to the Candidate or Welcome board, for example a small birthday box next to the candidates.',
-      'Birthdays come from the Birthdays page and show all day on the birthday (Philippine time). On Fridays, Saturday and Sunday birthdays show too, marked with the day. New hires show for their first 7 days, from the Hired page.',
+      'Birthdays come from the Birthdays page and show all day on the birthday (Philippine time). On Fridays, Saturday and Sunday birthdays show too, marked with the day. Work anniversaries follow the same rule and start one year after the start date. New hires show for their first 7 days, from the Hired page.',
       'A box with nothing to show stays off the TV. In the editor it shows sample items with a "Sample" badge so you can still design it. View > Preview a date shows another day\'s birthdays and new hires.',
     ],
   },
@@ -105,8 +107,8 @@ const SECTIONS = [
     title: 'Birthdays page',
     steps: [
       'The Birthdays page (sidebar) lists everyone in the company. Their birthdays show on the Bulletin board on the day. Only the month and day are kept, so no ages are shown.',
-      'Click "Add person" to add someone: Name, Department, Birthday (month and day), and a Photo you can Crop.',
-      'Click "Import spreadsheet" to add many people at once. Save your spreadsheet as CSV with the columns name, department and birthday. People already listed are matched by name and updated; empty cells never erase anything. Birthdays like 3/5, Mar 5 or Excel\'s 5-Mar all work. Anything to check (a line with no name, a birthday that can\'t be read) is listed before you click Import; a person whose birthday can\'t be read is still added, without one.',
+      'Click "Add person" to add someone: Name, Department, Birthday (month and day), Start date (optional, for work anniversaries), and a Photo you can Crop.',
+      'Click "Import spreadsheet" to add many people at once. Save your spreadsheet as CSV with the columns name, department, birthday and start date. People already listed are matched by name and updated; empty cells never erase anything. Birthdays like 3/5, Mar 5 or Excel\'s 5-Mar all work. Anything to check (a line with no name, a birthday that can\'t be read) is listed before you click Import; a person whose birthday can\'t be read is still added, without one.',
       'When you mark someone as hired, they are added to the Birthdays page automatically (or linked to the entry with the same name, if you imported them already); add their birthday afterwards. "Edit hire" only changes their department there, never the name or photo you set on the Birthdays page. "Undo hire" removes their Birthdays entry only if nobody has changed it since. "Add hired people" adds people you hired before this list existed.',
       'Use "No birthday yet" to find people still missing a birthday. Tick "Archived" on someone who has left to keep them off the board without deleting them.',
     ],
@@ -118,7 +120,7 @@ const SECTIONS = [
       'TV board has a card for each board. The one on the TV says "On the TV"; click "Show on TV" on the other card to switch (or tick "Take turns" to cycle through the boards).',
       'TV board switches apply to every screen straight away; there is no Save.',
       '"Hide the candidate box when nobody is listed" hides the empty box.',
-      '"Hide candidates after their interview date" hides them at the end of their interview day (Philippine time), or at the time you set.',
+      '"Hide candidates after their interview date" hides them at the end of their interview day (Philippine time), or at the time you set. Someone with an interview time leaves 60 minutes after it instead.',
       'The sun/moon switch in the sidebar changes this admin panel\'s theme only. The TV board is always dark.',
       'Each board card shows when it was last published and "Unpublished changes" when its draft has changes that are not live yet. "Preview draft" opens the draft; "Open the TV board" opens what the TV shows.',
       'Header & sidebar picks the two time zones in the top bar and their labels. "Auto-collapse the sidebar" keeps the sidebar as a slim row of icons that opens while your mouse is on it, moving the page aside (the Collapse button is hidden while it is on). Both are saved in this browser only.',
@@ -130,6 +132,7 @@ const SECTIONS = [
 
 const QUESTIONS = [
   ['A candidate isn\'t on the TV.', 'Check their date group is Shown in Interviews, and that "Hide candidates after their interview date" (Settings) hasn\'t hidden them.'],
+  ['New birthdays or hires stopped showing on the TV.', 'Open the admin panel once. The TV is given the next 30 days each time an admin page is open, so it runs out if nobody opens it for a month.'],
   ['My board changes aren\'t on the TV.', 'Click Publish in the Visual Board editor. Edits only change the draft until then.'],
   ['Add Candidate is greyed out.', 'Click Edit photos and finish every photo (press Done).'],
   ['The upload page says "This link is closed".', 'Turn on "Accept photos through this link" in Settings > Upload link. If you made a new link, send the new one.'],

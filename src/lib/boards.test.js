@@ -44,9 +44,9 @@ assert.equal(bulletin.texts[0].text, 'Bulletin board');
 assert.equal(bulletin.candidates.visible, false);
 assert.equal(bulletin.announcements.visible, false);
 assert.deepEqual(bulletin.bulletins.map((b) => b.id), ['bulletin-feature', 'bulletin-birthdays', 'bulletin-hires']);
-assert.deepEqual(bulletin.bulletins[0].shows, { birthdays: false, hires: false, news: true, photos: true });
-assert.deepEqual(bulletin.bulletins[1].shows, { birthdays: true, hires: false, news: false, photos: false });
-assert.deepEqual(bulletin.bulletins[2].shows, { birthdays: false, hires: true, news: false, photos: false });
+assert.deepEqual(bulletin.bulletins[0].shows, { birthdays: false, anniversaries: false, hires: false, news: true, photos: true });
+assert.deepEqual(bulletin.bulletins[1].shows, { birthdays: true, anniversaries: false, hires: false, news: false, photos: false });
+assert.deepEqual(bulletin.bulletins[2].shows, { birthdays: false, anniversaries: false, hires: true, news: false, photos: false });
 assert.deepEqual([bulletin.bulletins[0].x, bulletin.bulletins[0].width], [35, 62]);
 assert.deepEqual(bulletin.layerOrder.slice(-3).map((e) => [e.kind, e.id]), [
   ['bulletin', 'bulletin-feature'], ['bulletin', 'bulletin-birthdays'], ['bulletin', 'bulletin-hires'],

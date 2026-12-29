@@ -22,6 +22,7 @@ import AdminSignOutButton from '../components/AdminSignOutButton';
 import CommandPalette from '../components/CommandPalette';
 import { formatCurrentTime } from '../lib/adminTime';
 import { useHeaderClocks } from '../lib/headerClocks';
+import { usePublicBoardSync } from '../lib/publicBoardSync';
 import { useSidebarAuto } from '../lib/sidebarAuto';
 
 const COLLAPSE_KEY = 'interview-sidebar-collapsed';
@@ -71,6 +72,7 @@ function HeaderClocks() {
 export default function AdminProtectedLayout() {
   // nested routes render through <Outlet /> where `children` used to go
   const { pathname } = useLocation();
+  usePublicBoardSync();
   const [lightMode, setLightMode] = useState(false);
 
   // the mobile drawer; separate from the desktop collapse below

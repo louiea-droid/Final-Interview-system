@@ -38,7 +38,7 @@ assert.deepEqual(
     { name: 'Ben Cruz', department: 'Finance', birthday: null },
   ]),
   {
-    creates: [{ name: 'Ben Cruz', department: 'Finance', birthday: null, active: true }],
+    creates: [{ name: 'Ben Cruz', department: 'Finance', birthday: null, start_date: null, active: true }],
     updates: [{ id: 's1', patch: { birthday: '07-01' } }],
   }
 );
@@ -50,7 +50,7 @@ assert.equal(planImport([], [{ name: 'X', department: '', birthday: null }, { na
 const cand = { id: 'c1', name: 'Ben Cruz', photo_url: 'u', photo_crop: { x: 0, y: 0, width: 100, height: 100 } };
 assert.deepEqual(staffFromHire(cand, { department: 'Finance' }), {
   name: 'Ben Cruz', department: 'Finance', photo_url: 'u', photo_crop: cand.photo_crop,
-  candidate_id: 'c1', auto: true, active: true, birthday: null,
+  candidate_id: 'c1', auto: true, active: true, birthday: null, start_date: null,
 });
 assert.deepEqual(
   hiresToBackfill(
@@ -130,5 +130,27 @@ assert.equal(parseBirthday('1990/03/05'), '03-05');
 {
   const rows = [{ name: 'Ana Reyes', department: 'HR', birthday: '03-05' }, { name: 'Bo Lim', department: '', birthday: null }];
   const afterFirstTry = [{ id: 's1', name: 'Ana Reyes', department: 'HR', birthday: '03-05' }];
-  assert.deepEqual(planImport(afterFirstTry, rows), { creates: [{ name: 'Bo Lim', department: '', birthday: null, active: true }], updates: [] });
+  assert.deepEqual(planImport(afterFirstTry, rows), { creates: [{ name: 'Bo Lim', department: '', birthday: null, start_date: null, active: true }], updates: [] });
+}
+
+// start dates: a full date, or nothing
+{
+  const { parseStartDate, parseStaffCsv: parse, planImport: plan, staffSyncAction: sync } = await import('./staff.js');
+  assert.equal(parseStartDate('2024-03-05'), '2024-03-05');
+  assert.equal(parseStartDate('3/5/2024'), '2024-03-05');
+  assert.equal(parseStartDate('3/5/24'), '2024-03-05');
+  assert.equal(parseStartDate('Mar 5, 2024'), '2024-03-05');
+  assert.equal(parseStartDate('5 March 2024'), '2024-03-05');
+  assert.equal(parseStartDate('5-Mar-99'), '1999-03-05');
+  assert.equal(parseStartDate('Mar 5'), null);
+  assert.equal(parseStartDate('2/29/2023'), null);
+  const { rows, errors } = parse('name,start date\nAna,3/5/2024\nBen,soon\nCy,');
+  assert.deepEqual(rows.map((r) => r.start_date), ['2024-03-05', undefined, undefined]);
+  assert.equal(errors.filter((e) => e.reason.startsWith('Start date')).length, 1);
+  const { updates } = plan([{ id: '1', name: 'Ana', start_date: '2020-01-01' }, { id: '2', name: 'Cy', start_date: '2020-01-01' }], rows);
+  assert.deepEqual(updates, [{ id: '1', patch: { start_date: '2024-03-05' } }]);
+  const patch = { status: 'Hired', start_date: '2026-12-18', department: 'HR' };
+  assert.equal(sync({ id: 'c', name: 'A' }, patch, null).values.start_date, '2026-12-18');
+  assert.equal(sync({ id: 'c', name: 'A' }, patch, { id: 's', candidate_id: 'c', start_date: '2025-01-01' }).values.start_date, '2026-12-18');
+  assert.ok(!('start_date' in sync({ id: 'c', name: 'A' }, patch, { id: 's', start_date: '2019-01-01' }).values));
 }

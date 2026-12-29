@@ -7,6 +7,13 @@
 import { collection, doc } from 'firebase/firestore';
 import { db } from './firestore';
 
+/** Everyone interviewed and everyone in the company. Admin-only: /visual reads the copy below. */
+export const candidatesCollection = collection(db, 'candidates');
+export const staffCollection = collection(db, 'staff');
+
+/** The people the boards show, for anyone to read - see publicBoardSync.js. */
+export const publicBoardDoc = doc(db, 'publicBoard', 'data');
+
 /** The published board layout that /visual reads. */
 export const boardLayoutDoc = doc(db, 'settings', 'boardLayout');
 

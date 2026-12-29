@@ -24,7 +24,7 @@ const BOARD_OPTIONS = [
   {
     key: 'hidePastCandidates',
     title: 'Hide candidates after their interview date',
-    hint: 'Philippine time. Candidates with no interview date always stay.',
+    hint: 'Philippine time. People with an interview time leave 60 minutes after it; with no interview date they always stay.',
   },
 ];
 
@@ -111,7 +111,7 @@ export default function SettingsPage() {
                     value={boardSettings.hidePastTime}
                     onChange={(time) => updateBoardSetting('hidePastTime', time)}
                   />
-                  on their interview day
+                  on their interview day, if they have no interview time
                 </span>
               )}
             </span>

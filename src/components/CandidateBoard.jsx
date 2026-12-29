@@ -1,6 +1,7 @@
 import CandidatePhoto from "./CandidatePhoto";
 import { EMPTY_TEXT } from "../lib/boards";
 import { CARD_DEFAULTS, NAME_BAR_HEIGHT, boardPx } from "../lib/candidateCard";
+import { formatTime } from "../lib/interviewTime";
 import { positionStyle } from "../lib/boardGeometry";
 
 /*
@@ -44,7 +45,7 @@ function chunkIntoRows(list, size) {
    `look.cardWidth`% of its column, centred; the photo's height is a share
    of the card's width; the bar fills whatever height is left in its row, so
    every bar in a row lines up even when one name runs to two lines. */
-export function CandidateCard({ candidate, look, detailField, barColors = null, more = 0 }) {
+export function CandidateCard({ candidate, look, detailField, barColors = null, more = 0, showTime = false }) {
   return (
     <div
       className="flex flex-col justify-self-center overflow-hidden rounded-[3px] border border-[#c9a03c] bg-[#2e0505]"
@@ -129,6 +130,15 @@ export function CandidateCard({ candidate, look, detailField, barColors = null, 
           </span>
         )}
 
+        {more === 0 && showTime && formatTime(candidate.interview_time) && (
+          <span
+            className="w-full font-bold leading-[1.25] tracking-wider text-[#2e1604]"
+            style={{ fontSize: boardPx(look.courseSize), ...(barColors ? { color: "inherit" } : {}) }}
+          >
+            {formatTime(candidate.interview_time)}
+          </span>
+        )}
+
       </div>
     </div>
   );
@@ -148,6 +158,7 @@ export default function CandidateBoard({
   detailField = "course",
   emptyText = EMPTY_TEXT.candidates,
   barColorsFor = null,
+  showTime = false,
 }) {
   if (candidates.length === 0) {
     return (
@@ -198,6 +209,7 @@ export default function CandidateBoard({
                     look={look}
                     detailField={detailField}
                     barColors={barColorsFor?.(candidate) ?? null}
+                    showTime={showTime}
                   />
                 ))}
               </div>

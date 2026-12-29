@@ -820,3 +820,26 @@ Spec `docs/superpowers/specs/2026-12-21-bulletin-birthday-group-design.md`, plan
   `firebase deploy --only hosting`. The hosting emulator on Windows mismatches header patterns (it flips the slashes), so don't trust it for these.
 - Measured, left alone: an editor drag costs about 4.5 ms per move (full 75 fps).
 - Not verified: a real admin save, delete and Dashboard drag (the throwaway account can't write).
+
+## Session of 2026-12-29: upgrade list, part 1 (built, uncommitted)
+The user approved items 1-8 of a list. Item 9 (splitting up AdminVisualBoard.jsx) is to be discussed later.
+- **Done, checked in the browser:** `ErrorBoundary.jsx` around the whole app (admin gets a Reload button; `/visual` probes
+  the site every 30 s and reloads itself); React pinned to ^19.2.8; `npm test` runs every `src/lib/*.test.js`; the Add
+  candidates form warns about a name already on the list (`src/lib/duplicateNames.js`, a warning only, never blocks).
+
+### Part 2: items 1, 6, 7, 8 (built, uncommitted; checked end to end on the Firebase emulators)
+Spec `docs/superpowers/specs/2026-12-29-private-data-and-people-extras-design.md`. Other people use the `/visual` link, so it stays open.
+- **Public copy:** `/visual` reads people only from `publicBoard/data`. `usePublicBoardSync` (AdminLayout) rewrites it whenever candidates,
+  staff or board settings change, using server-confirmed snapshots only. `publicBoard.js` is the field whitelist: **a new field the TV needs must be
+  added there**, and anything not listed is private. It covers 30 days ahead, so an admin page must be opened at least monthly.
+- **Rules:** everything is admin-only unless opened (a new public collection or settings doc needs its own rule). Storage: public `get`, admin `list`.
+  Throwaway accounts can therefore no longer read candidates: test with the emulators (below).
+- **Go live in this order (needs the user):** `npm run build` + `firebase deploy --only hosting`; open admin once; refresh the TV; then
+  `firebase deploy --only firestore:rules,storage`. Rules first would empty the board. No notes or ratings before the rules are live.
+- **Interview time:** `interview_time` ("HH:MM"), `interviewTime.js`, `InterviewTimeField.jsx`, "Sort by time"; a timed person leaves 60 min after it
+  (`isPastInterview`); `layout.candidates.showTime` (Candidate board, off by default).
+- **Notes and rating:** `notes`, `rating` on the candidate (Edit form, details popup, CSV backup).
+- **Work anniversaries:** staff `start_date` (form, CSV, hire; `withStartDates` falls back to the linked hire), Bulletin kind `anniversaries` (off until ticked).
+- **Testing as a real admin, without live data:** `firebase emulators:start --project demo-board` (firestore, auth, storage) from a scratch folder with
+  copies of the rules, plus a scratch Vite config whose plugin appends `connect*Emulator` to `src/lib/firebase/{firestore,auth,storage}.js`, with
+  `envDir` pointing at demo values. Create the admin UID through the auth emulator's REST API.

@@ -46,6 +46,7 @@ export const welcomeSeed = (layout) => ({
 /* Only the photo and the news shown big; birthdays and new hires in a rail on the right. */
 const only = (...kinds) => ({
   birthdays: kinds.includes('birthdays'),
+  anniversaries: false,
   hires: kinds.includes('hires'),
   news: kinds.includes('news'),
   photos: kinds.includes('photos'),
